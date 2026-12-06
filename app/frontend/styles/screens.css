@@ -384,8 +384,75 @@
   gap: var(--space-3);
 }
 
-.discussion .comment-form {
-  margin-top: var(--space-2);
+.discussion-safety {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--success-soft);
+  border-inline-start: 4px solid var(--success);
+}
+
+.discussion-safety > div {
+  flex: 1 1 320px;
+}
+
+.discussion-safety strong {
+  color: var(--success);
+}
+
+.discussion-safety p {
+  margin-top: var(--space-1);
+  font-size: 14px;
+}
+
+.discussion-progress-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#episode-progress {
+  scroll-margin-top: var(--space-5);
+}
+
+.comment-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.comment-form-heading {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.comment-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.comment-form-footer .field-hint {
+  font-variant-numeric: tabular-nums;
+}
+
+.comment-status {
+  color: var(--success);
+  font-size: 14px;
+}
+
+.discussion-empty {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
 }
 
 .bubble-actions {

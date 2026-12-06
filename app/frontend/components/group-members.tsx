@@ -57,9 +57,9 @@ export default function GroupMembers({
                   <p className="meta member-services">
                     {member.services?.length
                       ? member.services.map((service) => (
-                          <span className="member-service" key={service}>
+                          <span className="member-service" key={service} title={service}>
                             <StreamingServiceLogo name={service} small />
-                            <span>{service}</span>
+                            <span className="visually-hidden">{service}</span>
                           </span>
                         ))
                       : "No services listed"}

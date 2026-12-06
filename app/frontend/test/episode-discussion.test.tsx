@@ -69,12 +69,17 @@ function discussion(overrides: Partial<Discussion> = {}): Discussion {
   };
 }
 
-function renderSection(data: Discussion | null = discussion(), filtering = false) {
+function renderSection(
+  data: Discussion | null = discussion(),
+  filtering = false,
+  seasonLengths?: number[],
+) {
   page.props = {
     ...shared,
     group: { id: 7 },
     item: { id: 11 },
     discussion: data ?? undefined,
+    episode_progress: seasonLengths ? { season_lengths: seasonLengths } : undefined,
     filtering,
   };
   return render(<EpisodeDiscussionSection />);
@@ -103,6 +108,13 @@ describe("reading the discussion", () => {
 
     expect(screen.getByRole("heading", { name: "Discussion", level: 2 })).toBeVisible();
     expect(screen.getByText("6 comments")).toBeVisible();
+    expect(screen.getByText("2 visible · 4 hidden")).toBeVisible();
+    expect(screen.getByText("Spoiler protection is on")).toBeVisible();
+    expect(screen.getByText("You’ve watched through S1 E4.", { exact: false })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Update progress" })).toHaveAttribute(
+      "href",
+      "#episode-progress",
+    );
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "S1 E2Season 1, Episode 2",
       "S1 E8Season 1, Episode 8",
@@ -123,9 +135,12 @@ describe("reading the discussion", () => {
     expect(episode("S1 E8").getByText("3 comments hidden until you watch it")).toBeVisible();
     expect(episode("S1 E8").queryByRole("listitem")).not.toBeInTheDocument();
     expect(episode("S2 E1").getByText("1 comment hidden until you watch it")).toBeVisible();
+    expect(episode("S1 E2").getByRole("button", { name: "Comment on S1 E2" })).toBeEnabled();
+    expect(episode("S1 E8").queryByRole("button")).not.toBeInTheDocument();
+    expect(episode("S2 E1").queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("shows an own comment and a locked count on the same episode, and former members", () => {
+  it("shows visible comments alongside locked counts and names former members", () => {
     renderSection(
       discussion({
         episodes: [
@@ -159,9 +174,48 @@ describe("reading the discussion", () => {
 
     expect(screen.getByText("0 comments")).toBeVisible();
     expect(screen.getByText("No comments yet.")).toBeVisible();
-    expect(screen.getByText("Mark an episode as watched to comment.")).toBeVisible();
+    expect(
+      screen.getByText("Mark an episode as watched to comment.", { exact: false }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Set your progress" })).toHaveAttribute(
+      "href",
+      "#episode-progress",
+    );
     expect(screen.queryByRole("button", { name: "Post comment" })).not.toBeInTheDocument();
   });
+
+  it.each([{ season: 1, episode: 4 }, null])(
+    "keeps own later comments readable without offering to post beyond progress %j",
+    (viewerPosition) => {
+      renderSection(
+        discussion({
+          viewer_position: viewerPosition,
+          episodes: [
+            {
+              season: 1,
+              episode: 8,
+              hidden_count: 2,
+              comments: [
+                {
+                  id: 40,
+                  body: "My earlier reaction",
+                  author: { id: 2, display_name: "Larissa" },
+                  created_at: "2026-11-23T11:55:00Z",
+                  mine: true,
+                  can_delete: true,
+                },
+              ],
+            },
+          ],
+        }),
+      );
+
+      expect(screen.getByText("My earlier reaction")).toBeVisible();
+      expect(screen.getByText("2 comments hidden until you watch it")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Delete comment by Larissa" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Comment on S1 E8" })).not.toBeInTheDocument();
+    },
+  );
 
   it("renders nothing when the page has no discussion", () => {
     const { container } = renderSection(null);
@@ -176,9 +230,13 @@ describe("posting a comment", () => {
       const user = userEvent.setup();
       renderSection(discussion(), filtering);
 
-      expect(screen.getByLabelText("Season")).toHaveValue(1);
-      expect(screen.getByLabelText("Episode")).toHaveValue(4);
+      expect(screen.getByLabelText("Season")).toHaveValue("1");
+      expect(screen.getByLabelText("Episode")).toHaveValue("4");
       expect(screen.getByLabelText("Comment on S1 E4")).toHaveAttribute("maxlength", "1000");
+      expect(
+        screen.getByText("Keep your comment to S1 E4 and earlier.", { exact: false }),
+      ).toBeVisible();
+      expect(screen.getByText("0 / 1000 characters")).toBeVisible();
       await user.clear(screen.getByLabelText("Episode"));
       await user.type(screen.getByLabelText("Episode"), "3");
       expect(screen.getByLabelText("Comment on S1 E3")).toBeInTheDocument();
@@ -191,14 +249,183 @@ describe("posting a comment", () => {
       expect(options?.preserveScroll).toBe(true);
       act(() => options?.onStart?.(visit));
       expect(screen.getByRole("button", { name: "Posting…" })).toBeDisabled();
+      expect(screen.getByLabelText("Season")).toBeDisabled();
+      expect(screen.getByLabelText("Episode")).toBeDisabled();
+      expect(screen.getByLabelText("Comment on S1 E3")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Comment on S1 E2" })).toBeDisabled();
       act(() => {
         options?.onSuccess?.(nextPage);
         options?.onFinish?.(visit);
       });
       expect(screen.getByLabelText(/^Comment/)).toHaveValue("");
-      expect(screen.getByLabelText("Episode")).toHaveValue(3);
+      expect(screen.getByLabelText("Episode")).toHaveValue("3");
+      expect(screen.getByText("Comment posted on S1 E3.")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Post comment" })).toBeDisabled();
     },
   );
+
+  it("starts a comment from its episode without losing a draft", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "The goats!");
+    await user.click(screen.getByRole("button", { name: "Comment on S1 E2" }));
+
+    expect(screen.getByLabelText("Season")).toHaveValue("1");
+    expect(screen.getByLabelText("Episode")).toHaveValue("2");
+    expect(screen.getByLabelText("Comment on S1 E2")).toHaveValue("The goats!");
+    expect(screen.getByLabelText("Comment on S1 E2")).toHaveFocus();
+    expect(
+      screen.getByText("Keep your comment to S1 E2 and earlier.", { exact: false }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Post comment" }));
+    expect(postRequest.mock.calls[0][1]).toEqual({ season: "1", episode: "2", body: "The goats!" });
+  });
+
+  it("keeps empty and whitespace-only drafts from posting and updates the character count", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const submit = screen.getByRole("button", { name: "Post comment" });
+
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "   ");
+    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(postRequest).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText("Comment on S1 E4"));
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "Hello");
+    expect(screen.getByText("5 / 1000 characters")).toBeVisible();
+    expect(submit).toBeEnabled();
+  });
+
+  it.each([
+    ["Season", "0"],
+    ["Season", "1.5"],
+    ["Season", "10000"],
+    ["Season", "2"],
+    ["Episode", "0"],
+    ["Episode", "1.5"],
+    ["Episode", "10000"],
+    ["Episode", "5"],
+  ])("explains invalid %s %s before a comment can be posted", async (label, value) => {
+    const user = userEvent.setup();
+    renderSection();
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "My reaction");
+    await user.clear(screen.getByLabelText(label));
+    await user.type(screen.getByLabelText(label), value);
+
+    expect(screen.getByLabelText(label)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(label)).toHaveAccessibleDescription();
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Post comment" }));
+    expect(postRequest).not.toHaveBeenCalled();
+  });
+
+  it("offers only existing episodes while allowing an earlier-season finale", async () => {
+    const user = userEvent.setup();
+    renderSection(discussion({ viewer_position: { season: 2, episode: 3 } }), false, [8, 10]);
+    await user.type(screen.getByLabelText("Comment on S2 E3"), "What a finale");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "1");
+
+    expect(screen.getByRole("radio", { name: "Episode 1" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Episode 9" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Episode 8" }));
+    expect(screen.getByLabelText("Comment on S1 E8")).toHaveValue("What a finale");
+    await user.click(screen.getByRole("button", { name: "Post comment" }));
+    expect(postRequest.mock.calls[0][1]).toEqual({
+      season: "1",
+      episode: "8",
+      body: "What a finale",
+    });
+  });
+
+  it("lets a member choose watched episode tiles without losing their comment", async () => {
+    const user = userEvent.setup();
+    renderSection(discussion(), false, [8, 10]);
+    const season = screen.getByRole("combobox", { name: "Season" });
+
+    expect(within(season).getAllByRole("option")).toHaveLength(1);
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.getByRole("radio", { name: "Episode 4" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Episode 5" })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "An earlier detail");
+    await user.click(screen.getByRole("radio", { name: "Episode 2" }));
+
+    expect(screen.getByLabelText("Comment on S1 E2")).toHaveValue("An earlier detail");
+    expect(postRequest).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Post comment" }));
+    expect(postRequest.mock.calls[0][1]).toEqual({
+      season: "1",
+      episode: "2",
+      body: "An earlier detail",
+    });
+  });
+
+  it("keeps the draft through progress changes and requires watched progress to resume posting", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderSection();
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "My unfinished thought");
+
+    page.props.discussion = discussion({ viewer_position: { season: 1, episode: 5 } });
+    rerender(<EpisodeDiscussionSection />);
+    expect(screen.getByLabelText("Comment on S1 E4")).toHaveValue("My unfinished thought");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeEnabled();
+
+    page.props.discussion = discussion({ viewer_position: null });
+    rerender(<EpisodeDiscussionSection />);
+    expect(screen.getByLabelText("Comment on S1 E4")).toHaveValue("My unfinished thought");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Comment on S1 E2" })).not.toBeInTheDocument();
+
+    page.props.discussion = discussion({ viewer_position: { season: 1, episode: 2 } });
+    rerender(<EpisodeDiscussionSection />);
+    expect(screen.getByLabelText("Comment on S1 E4")).toHaveValue("My unfinished thought");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Comment on S1 E2" }));
+    expect(screen.getByLabelText("Comment on S1 E2")).toHaveValue("My unfinished thought");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeEnabled();
+  });
+
+  it("starts at the watched episode when a member records progress for the first time", () => {
+    const { rerender } = renderSection(discussion({ viewer_position: null }));
+    expect(screen.queryByRole("button", { name: "Post comment" })).not.toBeInTheDocument();
+
+    page.props.discussion = discussion({ viewer_position: { season: 2, episode: 3 } });
+    rerender(<EpisodeDiscussionSection />);
+
+    expect(screen.getByLabelText("Season")).toHaveValue("2");
+    expect(screen.getByLabelText("Episode")).toHaveValue("3");
+    expect(screen.getByLabelText("Comment on S2 E3")).toHaveValue("");
+  });
+
+  it("follows the latest watched episode when progress advances with an empty composer", () => {
+    const { rerender } = renderSection();
+    expect(screen.getByLabelText("Comment on S1 E4")).toHaveValue("");
+
+    page.props.discussion = discussion({ viewer_position: { season: 2, episode: 1 } });
+    rerender(<EpisodeDiscussionSection />);
+
+    expect(screen.getByLabelText("Season")).toHaveValue("2");
+    expect(screen.getByLabelText("Episode")).toHaveValue("1");
+    expect(screen.getByLabelText("Comment on S2 E1")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeDisabled();
+  });
+
+  it("starts a fresh composer when navigating to another show", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderSection();
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "Only about this show");
+
+    page.props.item = { id: 12 };
+    page.props.discussion = discussion({
+      viewer_position: { season: 2, episode: 3 },
+      episodes: [],
+    });
+    rerender(<EpisodeDiscussionSection />);
+    expect(screen.getByLabelText("Season")).toHaveValue("2");
+    expect(screen.getByLabelText("Episode")).toHaveValue("3");
+    expect(screen.getByLabelText("Comment on S2 E3")).toHaveValue("");
+  });
 
   it("shows the server's explanation for an episode beyond the viewer's progress", async () => {
     const user = userEvent.setup();
@@ -222,6 +449,25 @@ describe("posting a comment", () => {
       "You're on S1 E4, so you can't comment on S1 E5.",
       "Write something before posting.",
     ]);
+  });
+
+  it("shows a server form error without clearing the draft", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    await user.type(screen.getByLabelText("Comment on S1 E4"), "Please keep this draft");
+    await user.click(screen.getByRole("button", { name: "Post comment" }));
+    const options = postRequest.mock.calls[0][2];
+
+    act(() => {
+      options?.onError?.({ base: ["The discussion could not be updated. Try again."] });
+      options?.onFinish?.(visit);
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The discussion could not be updated. Try again.",
+    );
+    expect(screen.getByLabelText("Comment on S1 E4")).toHaveValue("Please keep this draft");
+    expect(screen.getByRole("button", { name: "Post comment" })).toBeEnabled();
   });
 });
 
