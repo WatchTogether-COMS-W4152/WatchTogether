@@ -250,7 +250,7 @@ describe("group flows", () => {
     expect(screen.getByLabelText("Invitation code")).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("lists each member's streaming services under their name", () => {
+  it("shows each member's services as labelled icons under their name", () => {
     render(
       <Group
         group={{
@@ -263,12 +263,12 @@ describe("group flows", () => {
       />,
     );
     const alice = screen.getByRole("heading", { name: "Members" }).closest("section")!;
-    expect(within(alice).getByText("Netflix")).toBeVisible();
-    expect(within(alice).getByText("Netflix").parentElement?.querySelector("img")).toHaveAttribute(
-      "src",
-      "/streaming-logos/netflix.png",
-    );
-    expect(within(alice).getByText("Hulu")).toBeVisible();
+    const netflix = within(alice).getByTitle("Netflix");
+    expect(netflix).toHaveAttribute("title", "Netflix");
+    expect(netflix.querySelector("img")).toHaveAttribute("src", "/streaming-logos/netflix.png");
+    expect(within(alice).getByTitle("Hulu")).toBeVisible();
+    expect(within(alice).getByText("Netflix")).toHaveClass("visually-hidden");
+    expect(within(alice).getByText("Hulu")).toHaveClass("visually-hidden");
     expect(within(alice).getByText("No services listed")).toBeVisible();
   });
 

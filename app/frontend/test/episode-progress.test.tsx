@@ -183,16 +183,17 @@ describe("seeing where everyone is", () => {
 });
 
 describe("recording my progress", () => {
-  it("keeps the exact-episode fields behind Set exact episode", async () => {
+  it("opens the picker at saved progress", async () => {
     const user = userEvent.setup();
     renderPanel();
-    const toggle = screen.getByRole("button", { name: "Set exact episode" });
+    const toggle = screen.getByRole("button", { name: "Choose episode" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("Season")).not.toBeInTheDocument();
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByLabelText("Season")).toHaveValue(2);
-    expect(screen.getByLabelText("Episode")).toHaveValue(1);
+    expect(screen.getByLabelText("Season")).toHaveValue("2");
+    expect(screen.getByLabelText("Episode")).toHaveValue("1");
+    expect(screen.getByText("Mark watched through S2 E1")).toBeVisible();
   });
 
   it.each([false, true])(
@@ -200,7 +201,7 @@ describe("recording my progress", () => {
     async (filtering) => {
       const user = userEvent.setup();
       renderSection(filtering);
-      await user.click(screen.getByRole("button", { name: "Set exact episode" }));
+      await user.click(screen.getByRole("button", { name: "Choose episode" }));
       await user.clear(screen.getByLabelText("Episode"));
       await user.type(screen.getByLabelText("Episode"), "6");
       await user.click(screen.getByRole("button", { name: "Save progress" }));
@@ -212,31 +213,150 @@ describe("recording my progress", () => {
       act(() => options?.onStart?.(visit));
       expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
       expect(screen.getByRole("button", { name: /Watched next episode/ })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Choose episode" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(screen.getByLabelText("Episode")).toBeDisabled();
     },
   );
 
   it("shows server validation next to the field", async () => {
     const user = userEvent.setup();
     renderPanel();
-    await user.click(screen.getByRole("button", { name: "Set exact episode" }));
-    await user.clear(screen.getByLabelText("Season"));
-    await user.type(screen.getByLabelText("Season"), "0");
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
     await user.click(screen.getByRole("button", { name: "Save progress" }));
     const options = putRequest.mock.calls[0][2];
     act(() => {
-      options?.onError?.({ season: ["Enter a season number from 1 to 9999."] });
+      options?.onError?.({
+        season: ["This show's episode list has changed. Choose another season."],
+      });
       options?.onFinish?.(visit);
     });
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a season number from 1 to 9999.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This show's episode list has changed. Choose another season.",
+    );
     expect(screen.getByLabelText("Season")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Season")).toHaveValue(0);
+    expect(screen.getByLabelText("Season")).toHaveValue("2");
+  });
+
+  it("previews a catalog episode without saving and starts a new season at episode one", async () => {
+    const user = userEvent.setup();
+    renderPanel({ ...progress, season_lengths: [8, 9] });
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    expect(screen.getByRole("combobox", { name: "Season" })).toHaveValue("2");
+    expect(screen.getByRole("radio", { name: "Episode 1" })).toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: "Episode 6" }));
+    expect(screen.getByText("Mark watched through S2 E6")).toBeVisible();
+    expect(putRequest).not.toHaveBeenCalled();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "1");
+    expect(screen.getByRole("radio", { name: "Episode 1" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Episode 9" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Episode 8" }));
+    await user.click(screen.getByRole("button", { name: "Save progress" }));
+
+    expect(putRequest.mock.calls[0][1]).toEqual({ season: "1", episode: "8" });
+    const options = putRequest.mock.calls[0][2];
+    act(() => options?.onStart?.(visit));
+    expect(screen.getByRole("combobox", { name: "Season" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Episode 8" })).toBeDisabled();
+    act(() => {
+      options?.onSuccess?.(nextPage);
+      options?.onFinish?.(visit);
+    });
+    expect(screen.queryByRole("form", { name: "Set watched progress" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose episode" })).toHaveFocus();
+  });
+
+  it("cancels an unsaved selection and restores saved progress when reopened", async () => {
+    const user = userEvent.setup();
+    renderPanel({ ...progress, season_lengths: [8, 9] });
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "1");
+    await user.click(screen.getByRole("radio", { name: "Episode 8" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(putRequest).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Choose episode" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    expect(screen.getByRole("combobox", { name: "Season" })).toHaveValue("2");
+    expect(screen.getByRole("radio", { name: "Episode 1" })).toBeChecked();
+  });
+
+  it("explains that moving progress backward hides later discussions", async () => {
+    const user = userEvent.setup();
+    renderPanel({ ...progress, season_lengths: [8, 9] });
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "1");
+    await user.click(screen.getByRole("radio", { name: "Episode 8" }));
+
+    expect(screen.getByText("Mark watched through S1 E8")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Comments on later episodes will be hidden again. Your own comments stay visible.",
+      ),
+    ).toBeVisible();
+    expect(putRequest).not.toHaveBeenCalled();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Season" }), "2");
+    await user.click(screen.getByRole("radio", { name: "Episode 3" }));
+    expect(
+      screen.getByText("Marks this and earlier episodes as watched, unlocking their discussions."),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/Comments on later episodes will be hidden again/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("uses the latest saved progress when reopening after a server update", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPanel({ ...progress, season_lengths: [8, 9] });
+    rerender(
+      <EpisodeProgressPanel
+        path={PATH}
+        progress={{ ...progress, my_position: { season: 1, episode: 5 }, season_lengths: [8, 9] }}
+        currentUserId={2}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    expect(screen.getByRole("combobox", { name: "Season" })).toHaveValue("1");
+    expect(screen.getByRole("radio", { name: "Episode 5" })).toBeChecked();
+  });
+
+  it.each([
+    ["Season", "0"],
+    ["Episode", "1.5"],
+    ["Episode", "10000"],
+  ])("blocks invalid fallback %s %s before saving", async (label, value) => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    await user.clear(screen.getByLabelText(label));
+    await user.type(screen.getByLabelText(label), value);
+    expect(screen.getByLabelText(label)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save progress" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Save progress" }));
+    expect(putRequest).not.toHaveBeenCalled();
+  });
+
+  it("shows form errors and allows cancelling them", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    await user.click(screen.getByRole("button", { name: "Save progress" }));
+    act(() => putRequest.mock.calls[0][2]?.onError?.({ base: ["Unable to save progress."] }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Unable to save progress.");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose episode" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 
   it.each([false, true])(
     "advances one episode with a single click (filtering: %s)",
     async (filtering) => {
       const user = userEvent.setup();
-      renderSection(filtering);
+      const { rerender } = renderSection(filtering);
       const advance = screen.getByRole("button", { name: "Watched next episode (S2 E2)" });
       expect(advance).toHaveClass("btn-primary");
       await user.click(advance);
@@ -244,26 +364,40 @@ describe("recording my progress", () => {
       const [url, data] = putRequest.mock.calls[0];
       expect(url).toBe(`${PATH}${filtering ? "?where=everyone" : ""}`);
       expect(data).toEqual({ next: "1" });
-      await user.click(screen.getByRole("button", { name: "Set exact episode" }));
-      expect(screen.getByLabelText("Season")).toHaveValue(2);
-      expect(screen.getByLabelText("Episode")).toHaveValue(2);
+      act(() => {
+        putRequest.mock.calls[0][2]?.onSuccess?.(nextPage);
+      });
+      page.props.episode_progress = { ...progress, my_position: { season: 2, episode: 2 } };
+      rerender(<EpisodeProgressSection />);
+      await user.click(screen.getByRole("button", { name: "Choose episode" }));
+      expect(screen.getByLabelText("Season")).toHaveValue("2");
+      expect(screen.getByLabelText("Episode")).toHaveValue("2");
     },
   );
+
+  it("keeps saved progress selected when advancing fails", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Watched next episode (S2 E2)" }));
+    act(() => putRequest.mock.calls[0][2]?.onError?.({ episode: ["Try again."] }));
+    expect(screen.getByLabelText("Episode")).toHaveValue("1");
+    expect(screen.getByRole("alert")).toHaveTextContent("Try again.");
+  });
 
   it("starts at the first episode when I have not started", async () => {
     const user = userEvent.setup();
     renderPanel({ ...progress, my_position: null, my_next_episode: { season: 1, episode: 1 } });
     await user.click(screen.getByRole("button", { name: "Watched next episode (S1 E1)" }));
     expect(putRequest.mock.calls[0][1]).toEqual({ next: "1" });
-    await user.click(screen.getByRole("button", { name: "Set exact episode" }));
-    expect(screen.getByLabelText("Episode")).toHaveValue(1);
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
+    expect(screen.getByLabelText("Episode")).toHaveValue("1");
     expect(screen.queryByRole("button", { name: "Clear my progress" })).not.toBeInTheDocument();
   });
 
   it.each([false, true])("clears my progress (filtering: %s)", async (filtering) => {
     const user = userEvent.setup();
     renderSection(filtering);
-    await user.click(screen.getByRole("button", { name: "Set exact episode" }));
+    await user.click(screen.getByRole("button", { name: "Choose episode" }));
     await user.click(screen.getByRole("button", { name: "Clear my progress" }));
     expect(deleteRequest).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Yes, clear" }));
@@ -271,12 +405,13 @@ describe("recording my progress", () => {
     expect(url).toBe(`${PATH}${filtering ? "?where=everyone" : ""}`);
     act(() => options?.onStart?.(visit));
     expect(screen.getByRole("button", { name: /Watched next episode/ })).toBeDisabled();
-    expect(screen.getByLabelText("Episode")).toHaveValue(1);
+    expect(screen.getByLabelText("Episode")).toHaveValue("1");
     act(() => {
       options?.onSuccess?.(nextPage);
       options?.onFinish?.(visit);
     });
-    expect(screen.getByLabelText("Episode")).toHaveValue(null);
+    expect(screen.queryByLabelText("Episode")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose episode" })).toHaveFocus();
   });
 });
 

@@ -1,4 +1,51 @@
 export type EpisodePosition = { season: number; episode: number };
+export type EpisodeSelection = { season: string; episode: string };
+
+function validNumber(text: string) {
+  return /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= 9999;
+}
+
+export function hasWatchedEpisode(position: EpisodePosition | null, target: EpisodePosition) {
+  return Boolean(
+    position &&
+    (target.season < position.season ||
+      (target.season === position.season && target.episode <= position.episode)),
+  );
+}
+
+export function episodeSelectionErrors(
+  value: EpisodeSelection,
+  seasonLengths?: number[] | null,
+  maxPosition?: EpisodePosition | null,
+): { season?: string[]; episode?: string[] } {
+  const season = Number(value.season);
+  const episode = Number(value.episode);
+  const errors: { season?: string[]; episode?: string[] } = {};
+  if (!validNumber(value.season)) {
+    errors.season = ["Enter a whole season number from 1 to 9999."];
+  } else if (seasonLengths && season > seasonLengths.length) {
+    errors.season = [`This show has ${seasonLengths.length} seasons.`];
+  } else if (maxPosition && season > maxPosition.season) {
+    errors.season = [`Choose a season you’ve watched, up to season ${maxPosition.season}.`];
+  }
+
+  const length = seasonLengths?.[season - 1];
+  if (!validNumber(value.episode)) {
+    errors.episode = ["Enter a whole episode number from 1 to 9999."];
+  } else if (length !== undefined && episode > length) {
+    errors.episode = [`Season ${season} has ${length} episodes.`];
+  } else if (
+    !errors.season &&
+    maxPosition &&
+    !hasWatchedEpisode(maxPosition, { season, episode })
+  ) {
+    errors.episode = [
+      `You’ve watched through ${formatEpisode(maxPosition)}. Choose an episode you’ve watched or update your progress.`,
+    ];
+  }
+
+  return errors;
+}
 
 export function formatEpisode({ season, episode }: EpisodePosition) {
   return `S${season} E${episode}`;

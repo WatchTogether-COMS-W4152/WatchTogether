@@ -1,16 +1,19 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { availabilityPath } from "../types/availability";
 import {
   formatEpisode,
+  episodeSelectionErrors,
+  hasWatchedEpisode,
   type EpisodePosition,
   type EpisodeProgressData,
   type MemberProgress,
 } from "../types/episodes";
 import Avatar from "./avatar";
 import EpisodeCode from "./episode-code";
-import Field from "./field";
+import EpisodePicker from "./episode-picker";
+import { FormError } from "./field";
 import InlineConfirm from "./inline-confirm";
 
 type ProgressPageProps = {
@@ -25,6 +28,7 @@ export default function EpisodeProgressSection(_props: Record<string, unknown>) 
   if (!props.episode_progress) return null;
   return (
     <EpisodeProgressPanel
+      key={`${props.group.id}-${props.item.id}`}
       path={availabilityPath(
         `/groups/${props.group.id}/watchlist/${props.item.id}/progress`,
         props.filtering,
@@ -48,8 +52,10 @@ export function EpisodeProgressPanel({
   const next = progress.next_episode;
   const form = useForm({
     season: mine ? String(mine.season) : "1",
-    episode: mine ? String(mine.episode) : "",
+    episode: mine ? String(mine.episode) : "1",
   });
+  const pickerToggle = useRef<HTMLButtonElement>(null);
+  const restorePickerFocus = useRef(false);
   const [exactOpen, setExactOpen] = useState(false);
   const [savingExact, setSavingExact] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -57,9 +63,38 @@ export function EpisodeProgressPanel({
   const started = progress.members.some((member) => member.position);
   const advanceTo = progress.my_next_episode;
   const showExact = exactOpen || Object.keys(form.errors).length > 0;
+  useEffect(() => {
+    if (restorePickerFocus.current && !busy && !showExact) {
+      pickerToggle.current?.focus();
+      restorePickerFocus.current = false;
+    }
+  }, [busy, showExact]);
+  const selectionErrors = episodeSelectionErrors(form.data, progress.season_lengths);
+  const validSelection = Object.keys(selectionErrors).length === 0;
+  const selectedPosition = validSelection
+    ? { season: Number(form.data.season), episode: Number(form.data.episode) }
+    : null;
+  const selected = selectedPosition ? formatEpisode(selectedPosition) : null;
+  const movingBack = mine && selectedPosition && !hasWatchedEpisode(selectedPosition, mine);
+  const savedSelection = {
+    season: String(mine?.season ?? 1),
+    episode: String(mine?.episode ?? 1),
+  };
+
+  function closePicker() {
+    form.setData(savedSelection);
+    form.clearErrors();
+    setExactOpen(false);
+    pickerToggle.current?.focus();
+  }
 
   return (
-    <section className="card" aria-labelledby="episode-progress-title">
+    <section
+      id="episode-progress"
+      className="card"
+      aria-labelledby="episode-progress-title"
+      tabIndex={-1}
+    >
       <h2 id="episode-progress-title">
         {!started ? (
           <>
@@ -107,13 +142,20 @@ export function EpisodeProgressPanel({
             type="button"
             disabled={busy}
             onClick={() => {
-              form.setData({
-                season: String(advanceTo.season),
-                episode: String(advanceTo.episode),
-              });
+              form.setData(savedSelection);
+              form.clearErrors();
               form.transform(() => ({ next: "1" }));
               setSavingExact(false);
-              form.put(path, { preserveScroll: true });
+              form.put(path, {
+                preserveScroll: true,
+                onSuccess: () => {
+                  form.setData({
+                    season: String(advanceTo.season),
+                    episode: String(advanceTo.episode),
+                  });
+                  setExactOpen(false);
+                },
+              });
             }}
           >
             Watched next episode ({formatEpisode(advanceTo)})
@@ -122,11 +164,20 @@ export function EpisodeProgressPanel({
         <button
           className="btn btn-quiet"
           type="button"
+          ref={pickerToggle}
+          disabled={busy}
           aria-expanded={showExact}
           aria-controls="exact-progress"
-          onClick={() => setExactOpen(!showExact)}
+          onClick={() => {
+            if (showExact) closePicker();
+            else {
+              form.setData(savedSelection);
+              form.clearErrors();
+              setExactOpen(true);
+            }
+          }}
         >
-          Set exact episode
+          Choose episode
         </button>
       </div>
 
@@ -134,41 +185,60 @@ export function EpisodeProgressPanel({
         <form
           id="exact-progress"
           className="form"
+          aria-label="Set watched progress"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
+            if (busy || !validSelection) return;
             form.transform((data) => data);
             setSavingExact(true);
-            form.put(path, { preserveScroll: true, onSuccess: () => setExactOpen(false) });
+            form.put(path, {
+              preserveScroll: true,
+              onSuccess: () => {
+                restorePickerFocus.current = true;
+                setExactOpen(false);
+              },
+            });
           }}
         >
-          <div className="field-pair">
-            <Field
-              label="Season"
-              name="season"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              required
-              value={form.data.season}
-              onChange={(event) => form.setData("season", event.target.value)}
-              error={form.errors.season}
-            />
-            <Field
-              label="Episode"
-              name="episode"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              required
-              value={form.data.episode}
-              onChange={(event) => form.setData("episode", event.target.value)}
-              error={form.errors.episode}
-            />
-          </div>
+          <EpisodePicker
+            id="progress-picker"
+            value={form.data}
+            onChange={(selection) => {
+              form.setData(selection);
+              form.clearErrors();
+            }}
+            seasonLengths={progress.season_lengths}
+            watchedPosition={mine}
+            disabled={busy}
+            errors={{ ...form.errors, ...selectionErrors }}
+          />
+          {selected && (
+            <div className="well">
+              <strong>Mark watched through {selected}</strong>
+              <p className="field-hint">
+                {movingBack
+                  ? "Comments on later episodes will be hidden again. Your own comments stay visible."
+                  : "Marks this and earlier episodes as watched, unlocking their discussions."}
+              </p>
+            </div>
+          )}
+          <FormError errors={form.errors} />
           <div className="row">
-            <button className="btn btn-secondary btn-sm" type="submit" disabled={busy}>
+            <button
+              className="btn btn-secondary btn-sm"
+              type="submit"
+              disabled={busy || !validSelection}
+            >
               {form.processing && savingExact ? "Saving…" : "Save progress"}
+            </button>
+            <button
+              className="btn btn-quiet btn-sm"
+              type="button"
+              disabled={busy}
+              onClick={closePicker}
+            >
+              Cancel
             </button>
             {mine && (
               <InlineConfirm
@@ -176,12 +246,17 @@ export function EpisodeProgressPanel({
                 question="Clear your progress? Comments on episodes you haven't reached will be hidden again."
                 confirmLabel="Yes, clear"
                 pendingLabel="Clearing…"
-                pending={clearing}
+                pending={busy}
                 onConfirm={() =>
                   router.delete(path, {
                     preserveScroll: true,
                     onStart: () => setClearing(true),
-                    onSuccess: () => form.setData({ season: "1", episode: "" }),
+                    onSuccess: () => {
+                      form.setData({ season: "1", episode: "1" });
+                      form.clearErrors();
+                      restorePickerFocus.current = true;
+                      setExactOpen(false);
+                    },
                     onFinish: () => setClearing(false),
                   })
                 }
