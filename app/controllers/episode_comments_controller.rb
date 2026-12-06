@@ -1,4 +1,6 @@
 class EpisodeCommentsController < InertiaController
+  include AvailabilityFiltering
+
   rate_limit to: 30, within: 1.minute, only: :create, by: -> { current_user.id }, store: RATE_LIMIT_STORE,
     with: -> { render_error(429, "Too many comments. Try again in a minute.") }
 
@@ -35,7 +37,7 @@ class EpisodeCommentsController < InertiaController
   end
 
   def item_path
-    group_watchlist_item_path(@group, @item)
+    group_watchlist_item_path(@group, @item, **availability_filter_options)
   end
 
   def comment_params

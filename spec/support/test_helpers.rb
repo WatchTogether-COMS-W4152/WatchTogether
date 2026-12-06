@@ -21,4 +21,14 @@ module TestHelpers
   def page_props
     inertia.props.deep_stringify_keys
   end
+
+  def stub_empty_watch_providers(media_type, tmdb_id)
+    client = instance_double(TmdbClient)
+    allow(TmdbClient).to receive(:new).and_return(client)
+    allow(client).to receive(:watch_providers).with(media_type, tmdb_id).and_return(
+      region: "US", provider_logos: {},
+      streaming: [], streaming_ids: [], rent: [], rent_ids: [], buy: [], buy_ids: [],
+      free: [], free_ids: [], ads: [], ads_ids: []
+    )
+  end
 end

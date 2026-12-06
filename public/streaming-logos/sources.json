@@ -1,0 +1,100 @@
+{
+  "retrieved": "2026-12-06",
+  "attribution": "Unmodified provider artwork supplied by TMDB. Logos and trademarks belong to their respective streaming services.",
+  "images": [
+    {
+      "name": "Netflix",
+      "logo_path": "/rK1KljqmbvO9HQa1PBFLILWah72.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/rK1KljqmbvO9HQa1PBFLILWah72.png",
+      "provider_id": 8,
+      "bytes": 2285,
+      "file": "netflix.png",
+      "tmdb_name": "Netflix",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    },
+    {
+      "name": "Amazon Prime Video",
+      "logo_path": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/gMZdpavHmxFNnLpMHwVxfqeux2g.png",
+      "provider_id": 9,
+      "bytes": 5081,
+      "file": "amazon-prime-video.png",
+      "tmdb_name": "Amazon Prime Video",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    },
+    {
+      "name": "Disney Plus",
+      "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/5eZ872CghnHFLB1j8grszbrx0dx.png",
+      "provider_id": 337,
+      "bytes": 10263,
+      "file": "disney-plus.png",
+      "tmdb_name": "Disney Plus",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    },
+    {
+      "name": "Hulu",
+      "logo_path": "/44uAnmSqvA4yBOdbPWN8YgQHjWm.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/44uAnmSqvA4yBOdbPWN8YgQHjWm.png",
+      "provider_id": 15,
+      "bytes": 13878,
+      "file": "hulu.png",
+      "tmdb_name": "Hulu",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    },
+    {
+      "name": "Max",
+      "logo_path": "/skypuy7SXuugIQeYg0IglmzoKaS.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/skypuy7SXuugIQeYg0IglmzoKaS.png",
+      "provider_id": 1899,
+      "bytes": 4718,
+      "file": "max.png",
+      "tmdb_name": "HBO Max",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    },
+    {
+      "name": "Apple TV Plus",
+      "logo_path": "/v9SnyvYt0U3KGgBH3Sbh3z4yODe.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/v9SnyvYt0U3KGgBH3Sbh3z4yODe.png",
+      "provider_id": 350,
+      "bytes": 8762,
+      "file": "apple-tv-plus.png",
+      "tmdb_name": "Apple TV",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    },
+    {
+      "name": "Peacock",
+      "logo_path": "/a1UIdq5BrkcAxnxcUhFsNbXnxeu.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/a1UIdq5BrkcAxnxcUhFsNbXnxeu.png",
+      "provider_id": 386,
+      "bytes": 3244,
+      "file": "peacock.png",
+      "tmdb_name": "Peacock Premium",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    },
+    {
+      "name": "Paramount Plus",
+      "logo_path": "/pkx3klJlwW5JdtaulvDx6hDNtch.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/pkx3klJlwW5JdtaulvDx6hDNtch.png",
+      "provider_id": 531,
+      "bytes": 6889,
+      "file": "paramount-plus.png",
+      "tmdb_name": "Paramount Plus",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie"
+    },
+    {
+      "name": "Crunchyroll",
+      "logo_path": "/uFL3c4Cq8M6WoLymlC5Y8bmGytV.png",
+      "source_url": "https://image.tmdb.org/t/p/w92/uFL3c4Cq8M6WoLymlC5Y8bmGytV.png",
+      "provider_id": 283,
+      "bytes": 3318,
+      "file": "crunchyroll.png",
+      "tmdb_name": "Crunchyroll",
+      "source_api": "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US"
+    }
+  ],
+  "source_apis": [
+    "https://api.themoviedb.org/3/watch/providers/movie?watch_region=US",
+    "https://api.themoviedb.org/3/watch/providers/movie"
+  ]
+}

@@ -7,8 +7,15 @@ import InlineConfirm from "../../components/inline-confirm";
 import Layout from "../../components/layout";
 import { useToast } from "../../components/toast-context";
 import type { GroupDetails } from "../../types";
+import { availabilityPath } from "../../types/availability";
 
-export default function Members({ group }: { group: GroupDetails }) {
+export default function Members({
+  group,
+  filtering = false,
+}: {
+  group: GroupDetails;
+  filtering?: boolean;
+}) {
   const { auth } = usePage().props;
   const action = useForm({});
   const [memberPanel, setMemberPanel] = useState<MemberPanel | null>(null);
@@ -22,7 +29,7 @@ export default function Members({ group }: { group: GroupDetails }) {
 
   return (
     <Layout title={`Members · ${group.name}`} section="groups">
-      <GroupHeader group={group} current="members" />
+      <GroupHeader group={group} current="members" filtering={filtering} />
       <div className="group-layout">
         <GroupMembers
           group={group}
@@ -35,13 +42,16 @@ export default function Members({ group }: { group: GroupDetails }) {
             setConfirmDelete(false);
           }}
           onPromote={(memberId) =>
-            action.post(`/groups/${group.id}/members/${memberId}/promote`, {
-              preserveScroll: true,
-              onSuccess: () => setMemberPanel(null),
-            })
+            action.post(
+              availabilityPath(`/groups/${group.id}/members/${memberId}/promote`, filtering),
+              {
+                preserveScroll: true,
+                onSuccess: () => setMemberPanel(null),
+              },
+            )
           }
           onRemove={(memberId) =>
-            action.delete(`/groups/${group.id}/members/${memberId}`, {
+            action.delete(availabilityPath(`/groups/${group.id}/members/${memberId}`, filtering), {
               preserveScroll: true,
               onSuccess: () => setMemberPanel(null),
             })
@@ -59,7 +69,7 @@ export default function Members({ group }: { group: GroupDetails }) {
               setMemberPanel(null);
             }}
             onReset={() =>
-              action.post(`/groups/${group.id}/invitation/reset`, {
+              action.post(availabilityPath(`/groups/${group.id}/invitation/reset`, filtering), {
                 preserveScroll: true,
                 onSuccess: () => setConfirmReset(false),
               })
@@ -74,7 +84,9 @@ export default function Members({ group }: { group: GroupDetails }) {
           confirmLabel="Yes, leave"
           pendingLabel="Leaving…"
           pending={action.processing}
-          onConfirm={() => action.delete(`/groups/${group.id}/membership`)}
+          onConfirm={() =>
+            action.delete(availabilityPath(`/groups/${group.id}/membership`, filtering))
+          }
           flush
         />
         {group.is_owner && (

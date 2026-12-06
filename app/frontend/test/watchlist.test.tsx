@@ -38,8 +38,8 @@ const items = [
   { id: 12, title: "Up", watched: true },
 ];
 
-function renderPage(watchlistItems = items) {
-  return render(<Watchlist group={group} watchlist_items={watchlistItems} />);
+function renderPage(watchlistItems = items, filtering = false) {
+  return render(<Watchlist group={group} watchlist_items={watchlistItems} filtering={filtering} />);
 }
 
 function row(title: string) {
@@ -132,30 +132,34 @@ describe("viewing the watchlist", () => {
 });
 
 describe("adding a watchlist title", () => {
-  it("submits to this group, prevents another pending submission, and clears the title on success", async () => {
-    const user = userEvent.setup();
-    renderPage([]);
-    await user.type(screen.getByLabelText("Title"), "Spirited Away");
-    await user.click(screen.getByRole("button", { name: "Movie" }));
-    expect(screen.getByRole("button", { name: "Movie" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: "Add to watchlist" }));
+  it.each([false, true])(
+    "adds a title, prevents repeat submissions, and clears it on success (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      renderPage([], filtering);
+      if (filtering) await user.click(screen.getByRole("button", { name: "Add a title" }));
+      await user.type(screen.getByLabelText("Title"), "Spirited Away");
+      await user.click(screen.getByRole("button", { name: "Movie" }));
+      expect(screen.getByRole("button", { name: "Movie" })).toHaveAttribute("aria-pressed", "true");
+      await user.click(screen.getByRole("button", { name: "Add to watchlist" }));
 
-    const [url, data, options] = postRequest.mock.calls[0];
-    expect(url).toBe("/groups/7/watchlist");
-    expect(data).toEqual({ title: "Spirited Away", manual_media_type: "movie" });
-    expect(options?.preserveScroll).toBe(true);
-    act(() => options?.onStart?.(visit));
-    expect(screen.getByRole("button", { name: "Adding…" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Adding…" }));
-    expect(postRequest).toHaveBeenCalledTimes(1);
+      const [url, data, options] = postRequest.mock.calls[0];
+      expect(url).toBe(`/groups/7/watchlist${filtering ? "?where=everyone" : ""}`);
+      expect(data).toEqual({ title: "Spirited Away", manual_media_type: "movie" });
+      expect(options?.preserveScroll).toBe(true);
+      act(() => options?.onStart?.(visit));
+      expect(screen.getByRole("button", { name: "Adding…" })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Adding…" }));
+      expect(postRequest).toHaveBeenCalledTimes(1);
 
-    act(() => {
-      options?.onSuccess?.(nextPage);
-      options?.onFinish?.(visit);
-    });
-    expect(screen.getByLabelText("Title")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Add to watchlist" })).toBeEnabled();
-  });
+      act(() => {
+        options?.onSuccess?.(nextPage);
+        options?.onFinish?.(visit);
+      });
+      expect(screen.getByLabelText("Title")).toHaveValue("");
+      expect(screen.getByRole("button", { name: "Add to watchlist" })).toBeEnabled();
+    },
+  );
 
   it("shows server validation, retains the rejected value, and allows a corrected retry", async () => {
     const user = userEvent.setup();
@@ -188,32 +192,45 @@ describe("adding a watchlist title", () => {
   });
 });
 
-function renderTitle(item: { id: number; title: string; watched: boolean }) {
-  return render(<WatchlistItemPage group={group} item={{ ...item, episodic: false }} />);
+function renderTitle(item: { id: number; title: string; watched: boolean }, filtering = false) {
+  return render(
+    <WatchlistItemPage group={group} item={{ ...item, episodic: false }} filtering={filtering} />,
+  );
 }
 
 describe("watching a title", () => {
   it.each([
-    { item: items[0], action: "Mark as watched", nextWatched: true },
-    { item: items[1], action: "Mark as unwatched", nextWatched: false },
-  ])("sends $action only for this title", async ({ item, action, nextWatched }) => {
-    const user = userEvent.setup();
-    const { rerender } = renderTitle(item);
-    await user.click(screen.getByRole("button", { name: action }));
-    expect(patchRequest).toHaveBeenCalledTimes(1);
-    expect(patchRequest.mock.calls[0][0]).toBe(`/groups/7/watchlist/${item.id}`);
-    expect(patchRequest.mock.calls[0][1]).toEqual({ watched: nextWatched });
-    expect(deleteRequest).not.toHaveBeenCalled();
+    { item: items[0], action: "Mark as watched", nextWatched: true, filtering: false },
+    { item: items[1], action: "Mark as unwatched", nextWatched: false, filtering: false },
+    { item: items[0], action: "Mark as watched", nextWatched: true, filtering: true },
+    { item: items[1], action: "Mark as unwatched", nextWatched: false, filtering: true },
+  ])(
+    "sends $action only for this title (filtering: $filtering)",
+    async ({ item, action, nextWatched, filtering }) => {
+      const user = userEvent.setup();
+      const { rerender } = renderTitle(item, filtering);
+      await user.click(screen.getByRole("button", { name: action }));
+      expect(patchRequest).toHaveBeenCalledTimes(1);
+      expect(patchRequest.mock.calls[0][0]).toBe(
+        `/groups/7/watchlist/${item.id}${filtering ? "?where=everyone" : ""}`,
+      );
+      expect(patchRequest.mock.calls[0][1]).toEqual({ watched: nextWatched });
+      expect(deleteRequest).not.toHaveBeenCalled();
 
-    rerender(
-      <WatchlistItemPage group={group} item={{ ...item, watched: nextWatched, episodic: false }} />,
-    );
-    expect(
-      screen.getByRole("button", {
-        name: nextWatched ? "Mark as unwatched" : "Mark as watched",
-      }),
-    ).toBeEnabled();
-  });
+      rerender(
+        <WatchlistItemPage
+          group={group}
+          item={{ ...item, watched: nextWatched, episodic: false }}
+          filtering={filtering}
+        />,
+      );
+      expect(
+        screen.getByRole("button", {
+          name: nextWatched ? "Mark as unwatched" : "Mark as watched",
+        }),
+      ).toBeEnabled();
+    },
+  );
 
   it("shows a failed-request message and lets the member retry", async () => {
     const user = userEvent.setup();
@@ -248,14 +265,14 @@ describe("removing a watchlist title", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("removes only the confirmed title from the current group", async () => {
+  it.each([false, true])("removes only the confirmed title (filtering: %s)", async (filtering) => {
     const user = userEvent.setup();
-    renderTitle(items[1]);
+    renderTitle(items[1], filtering);
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await user.click(screen.getByRole("button", { name: "Yes, remove" }));
     expect(deleteRequest).toHaveBeenCalledTimes(1);
     const [url, options] = deleteRequest.mock.calls[0];
-    expect(url).toBe("/groups/7/watchlist/12");
+    expect(url).toBe(`/groups/7/watchlist/12${filtering ? "?where=everyone" : ""}`);
     act(() => options?.onStart?.(visit));
     expect(screen.getByRole("button", { name: "Removing…" })).toBeDisabled();
     expect(patchRequest).not.toHaveBeenCalled();

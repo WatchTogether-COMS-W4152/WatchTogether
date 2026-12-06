@@ -8,6 +8,7 @@ import InlineConfirm from "../../components/inline-confirm";
 import Layout, { PageHeader } from "../../components/layout";
 import { Poster } from "../../components/media-details";
 import WatchProvidersSection, { type WatchProviders } from "../../components/watch-providers";
+import { availabilityPath } from "../../types/availability";
 import { mediaFacts, type MediaMetadata } from "../../types/catalog";
 
 export type WatchlistItemDetails = MediaMetadata & {
@@ -21,14 +22,16 @@ export default function WatchlistItemPage({
   group,
   item,
   watch_providers,
+  filtering = false,
 }: {
   group: { id: number; name: string };
   item: WatchlistItemDetails;
   watch_providers?: WatchProviders;
+  filtering?: boolean;
 }) {
   const { props } = usePage();
   const [pending, setPending] = useState(false);
-  const path = `/groups/${group.id}/watchlist/${item.id}`;
+  const path = availabilityPath(`/groups/${group.id}/watchlist/${item.id}`, filtering);
   const facts = mediaFacts(item, true);
   const requestOptions = {
     onStart: () => setPending(true),
@@ -37,7 +40,7 @@ export default function WatchlistItemPage({
 
   return (
     <Layout title={`${item.title} · ${group.name}`} section="groups">
-      <GroupHeader group={group} current="watchlist" nested />
+      <GroupHeader group={group} current="watchlist" nested filtering={filtering} />
       <div className="title-header">
         <Poster title={item.title} poster_url={item.poster_url} />
         <PageHeader

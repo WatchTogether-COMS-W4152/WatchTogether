@@ -1,13 +1,16 @@
 import { useForm } from "@inertiajs/react";
 
+import { availabilityPath } from "../types/availability";
 import type { Suggestion } from "../types/voting";
 
 export default function AddSuggestionToWatchlist({
   groupId,
   suggestion,
+  filtering = false,
 }: {
   groupId: number;
   suggestion: Suggestion;
+  filtering?: boolean;
 }) {
   const form = useForm({});
   if (suggestion.in_watchlist) return <span className="chip">On watchlist</span>;
@@ -19,9 +22,12 @@ export default function AddSuggestionToWatchlist({
         disabled={form.processing}
         aria-label={`Add ${suggestion.title} to watchlist`}
         onClick={() =>
-          form.post(`/groups/${groupId}/picks/${suggestion.id}/watchlist`, {
-            preserveScroll: true,
-          })
+          form.post(
+            availabilityPath(`/groups/${groupId}/picks/${suggestion.id}/watchlist`, filtering),
+            {
+              preserveScroll: true,
+            },
+          )
         }
       >
         {form.processing ? "Adding…" : "Add to watchlist"}

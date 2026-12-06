@@ -94,6 +94,7 @@ RSpec.describe "Episode discussion", type: :request do
 
     it "sends no discussion for movies" do
       movie = group.watchlist_items.create!(title: "Up", tmdb_id: 14_160, media_type: "movie")
+      stub_empty_watch_providers("movie", movie.tmdb_id)
       sign_in(david)
 
       get group_watchlist_item_path(group, movie)
@@ -128,6 +129,7 @@ RSpec.describe "Episode discussion", type: :request do
 
     it "refuses comments on episodes the show doesn't have, so they can't slip past the spoiler filter" do
       show.update!(tmdb_id: 66_732, media_type: "tv", season_lengths: [ 8, 9 ], season_lengths_checked_at: Time.current)
+      stub_empty_watch_providers("tv", show.tmdb_id)
       watched(larissa, 2, 1)
       sign_in(larissa)
 
@@ -165,6 +167,7 @@ RSpec.describe "Episode discussion", type: :request do
 
     it "refuses discussion on movies" do
       movie = group.watchlist_items.create!(title: "Up", tmdb_id: 14_160, media_type: "movie")
+      stub_empty_watch_providers("movie", movie.tmdb_id)
       sign_in(larissa)
 
       expect { post_comment(item: movie, season: 1, episode: 1, body: "Hi") }.not_to change(EpisodeComment, :count)

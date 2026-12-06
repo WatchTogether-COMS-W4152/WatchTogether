@@ -1,4 +1,6 @@
 class VotesController < InertiaController
+  include AvailabilityFiltering
+
   rate_limit to: 60, within: 1.minute, only: [ :update, :destroy ], by: -> { current_user.id }, store: RATE_LIMIT_STORE,
     with: -> { render_error(429, "Too many ratings. Try again in a minute.") }
 
@@ -7,15 +9,15 @@ class VotesController < InertiaController
   def update
     vote = save_vote(@suggestion, params.permit(:rating)[:rating].to_s)
     if vote.errors.any?
-      redirect_to group_suggestions_path(@group), inertia: { errors: { rating: [ "Choose Love it, Maybe, or Not interested." ] } }, status: :see_other
+      redirect_to group_suggestions_path(@group, **availability_filter_options), inertia: { errors: { rating: [ "Choose Love it, Maybe, or Not interested." ] } }, status: :see_other
     else
-      redirect_to group_suggestions_path(@group), notice: "Rating saved.", status: :see_other
+      redirect_to group_suggestions_path(@group, **availability_filter_options), notice: "Rating saved.", status: :see_other
     end
   end
 
   def destroy
     Vote.where(suggestion: @suggestion, user: current_user).delete_all
-    redirect_to group_suggestions_path(@group), notice: "Rating removed.", status: :see_other
+    redirect_to group_suggestions_path(@group, **availability_filter_options), notice: "Rating removed.", status: :see_other
   end
 
   private

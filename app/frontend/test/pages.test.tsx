@@ -250,6 +250,28 @@ describe("group flows", () => {
     expect(screen.getByLabelText("Invitation code")).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("lists each member's streaming services under their name", () => {
+    render(
+      <Group
+        group={{
+          ...group,
+          members: [
+            { ...group.members[0], services: ["Netflix", "Hulu"] },
+            { ...group.members[1], services: [] },
+          ],
+        }}
+      />,
+    );
+    const alice = screen.getByRole("heading", { name: "Members" }).closest("section")!;
+    expect(within(alice).getByText("Netflix")).toBeVisible();
+    expect(within(alice).getByText("Netflix").parentElement?.querySelector("img")).toHaveAttribute(
+      "src",
+      "/streaming-logos/netflix.png",
+    );
+    expect(within(alice).getByText("Hulu")).toBeVisible();
+    expect(within(alice).getByText("No services listed")).toBeVisible();
+  });
+
   it("shows member names and hides all invitation controls from ordinary members", () => {
     page.props.auth.user = { id: 2, display_name: "Bob", email: "bob@example.com" };
     const { invitation_code: _code, ...memberGroup } = group;
@@ -300,33 +322,46 @@ describe("group flows", () => {
     );
   });
 
-  it("requires confirmation before replacing a code and blocks repeated submissions", async () => {
-    const user = userEvent.setup();
-    render(<Group group={group} />);
-    await user.click(screen.getByRole("button", { name: "Replace code" }));
-    expect(postRequest).not.toHaveBeenCalled();
-    expect(screen.getByText(/The old code will stop working/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Yes, replace code" }));
-    const [url, data, options] = lastPost();
-    expect(url).toBe("/groups/7/invitation/reset");
-    expect(data).toEqual({});
-    act(() => {
-      options?.onStart?.(visit);
-    });
-    expect(screen.getByRole("button", { name: "Replacing…" })).toBeDisabled();
-  });
+  it.each([false, true])(
+    "confirms replacing a code and blocks repeated submissions (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      render(<Group group={group} filtering={filtering} />);
+      await user.click(screen.getByRole("button", { name: "Replace code" }));
+      expect(postRequest).not.toHaveBeenCalled();
+      expect(screen.getByText(/The old code will stop working/)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+      await user.click(screen.getByRole("button", { name: "Yes, replace code" }));
+      const [url, data, options] = lastPost();
+      expect(url).toBe(`/groups/7/invitation/reset${filtering ? "?where=everyone" : ""}`);
+      expect(data).toEqual({});
+      act(() => {
+        options?.onStart?.(visit);
+      });
+      expect(screen.getByRole("button", { name: "Replacing…" })).toBeDisabled();
+    },
+  );
 
-  it("asks before leaving the group, then leaves", async () => {
-    const user = userEvent.setup();
-    render(<Group group={{ ...group, is_owner: false, invitation_code: undefined }} />);
-    expect(screen.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Leave group" }));
-    expect(screen.getByText(/Leave “Friday Film Club”\?/)).toBeVisible();
-    expect(deleteRequest).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Yes, leave" }));
-    expect(deleteRequest.mock.calls[0][0]).toBe("/groups/7/membership");
-  });
+  it.each([false, true])(
+    "asks before leaving the group, then leaves (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      render(
+        <Group
+          group={{ ...group, is_owner: false, invitation_code: undefined }}
+          filtering={filtering}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Leave group" }));
+      expect(screen.getByText(/Leave “Friday Film Club”\?/)).toBeVisible();
+      expect(deleteRequest).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Yes, leave" }));
+      expect(deleteRequest.mock.calls[0][0]).toBe(
+        `/groups/7/membership${filtering ? "?where=everyone" : ""}`,
+      );
+    },
+  );
 
   it("lets the owner cancel deletion without sending a request", async () => {
     const user = userEvent.setup();
@@ -415,24 +450,27 @@ describe("member management", () => {
     expect(postRequest).not.toHaveBeenCalled();
   });
 
-  it("promotes the selected member only after confirmation and prevents overlapping changes", async () => {
-    const user = userEvent.setup();
-    render(<Group group={group} />);
-    await user.click(screen.getByRole("button", { name: "Manage Bob" }));
-    await user.click(screen.getByRole("button", { name: "Make owner" }));
-    await user.click(screen.getByRole("button", { name: "Confirm promotion" }));
-    const [url, data, options] = lastPost();
-    expect(url).toBe("/groups/7/members/2/promote");
-    expect(data).toEqual({});
-    act(() => options?.onStart?.(visit));
-    expect(screen.getByRole("button", { name: "Promoting…" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Manage Bob" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Replace code" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete group" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Promoting…" }));
-    expect(postRequest).toHaveBeenCalledTimes(1);
-  });
+  it.each([false, true])(
+    "confirms promotion and prevents overlapping changes (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      render(<Group group={group} filtering={filtering} />);
+      await user.click(screen.getByRole("button", { name: "Manage Bob" }));
+      await user.click(screen.getByRole("button", { name: "Make owner" }));
+      await user.click(screen.getByRole("button", { name: "Confirm promotion" }));
+      const [url, data, options] = lastPost();
+      expect(url).toBe(`/groups/7/members/2/promote${filtering ? "?where=everyone" : ""}`);
+      expect(data).toEqual({});
+      act(() => options?.onStart?.(visit));
+      expect(screen.getByRole("button", { name: "Promoting…" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Manage Bob" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Replace code" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Delete group" })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Promoting…" }));
+      expect(postRequest).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("shows every owner badge and gives a promoted owner the same controls", async () => {
     page.props.auth.user = { id: 2, display_name: "Bob", email: "bob@example.com" };
@@ -472,22 +510,25 @@ describe("member management", () => {
     expect(deleteRequest).not.toHaveBeenCalled();
   });
 
-  it("removes only the selected membership and blocks repeated submissions", async () => {
-    const user = userEvent.setup();
-    render(<Group group={group} />);
-    await user.click(screen.getByRole("button", { name: "Manage Bob" }));
-    await user.click(screen.getByRole("button", { name: "Remove from group" }));
-    await user.click(screen.getByRole("button", { name: "Confirm removal" }));
-    const [url, options] = deleteRequest.mock.calls[0];
-    expect(url).toBe("/groups/7/members/2");
-    act(() => options?.onStart?.(visit));
-    expect(screen.getByRole("button", { name: "Removing…" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Replace code" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete group" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Removing…" }));
-    expect(deleteRequest).toHaveBeenCalledTimes(1);
-  });
+  it.each([false, true])(
+    "removes only the selected membership and blocks repeat submissions (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      render(<Group group={group} filtering={filtering} />);
+      await user.click(screen.getByRole("button", { name: "Manage Bob" }));
+      await user.click(screen.getByRole("button", { name: "Remove from group" }));
+      await user.click(screen.getByRole("button", { name: "Confirm removal" }));
+      const [url, options] = deleteRequest.mock.calls[0];
+      expect(url).toBe(`/groups/7/members/2${filtering ? "?where=everyone" : ""}`);
+      act(() => options?.onStart?.(visit));
+      expect(screen.getByRole("button", { name: "Removing…" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Replace code" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Delete group" })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Removing…" }));
+      expect(deleteRequest).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("keeps the removal target visible and allows retry after a network failure", async () => {
     const user = userEvent.setup();

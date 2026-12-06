@@ -1,6 +1,6 @@
 # User stories
 
-WatchTogether delivers thirty-four web application stories: group management (US01–US11, US32), group voting (US12–US15, US33), a shared watchlist with watched/unwatched status (US16–US18), TMDB discovery, metadata, transfers, and recovery (US19–US22), episode progress tracking (US23–US26, US34), spoiler-safe episode discussion (US27–US30), and streaming availability (US31). Each story has a stable Cucumber tag so it can be demonstrated and tested independently.
+WatchTogether delivers thirty-seven web application stories: group management (US01–US11, US32), group voting (US12–US15, US33), a shared watchlist with watched/unwatched status (US16–US18), TMDB discovery, metadata, transfers, and recovery (US19–US22), episode progress tracking (US23–US26, US34), spoiler-safe episode discussion (US27–US30), streaming availability (US31), and choosing titles everyone can watch without paying extra (US35–US37). Each story has a stable Cucumber tag so it can be demonstrated and tested independently.
 
 | Story                                        | User need and acceptance criteria                                                                                                                                                                                                                                                                                                                                  | Executable coverage                                                                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -145,6 +145,7 @@ Acceptance criteria for **US31**:
 
 - A group member can open a catalogue-linked movie or TV show from the watchlist and see its available US watch providers.
 - Providers are grouped by streaming subscription, free, free with ads, rental, and purchase. Empty categories are not displayed.
+- Each provider keeps its readable name alongside its logo when available. Missing or failed logos use a placeholder without hiding the name or changing its accessible label.
 - Provider information is specific to the United States and includes JustWatch attribution via TMDB.
 - Titles with no listed providers display an explicit message instead of guessing availability.
 - Manually added titles explain why streaming information is not available.
@@ -153,6 +154,46 @@ Acceptance criteria for **US31**:
 - Outsiders cannot access another group's title page or trigger its provider lookup.
 
 Run this story independently with `bundle exec cucumber --tags @US31`.
+
+## Where can we all watch
+
+Members record the US streaming services they pay for on their profile. Watchlist and Picks compare those services with each catalogue title's US availability. A title is included when every current member is covered by a service they listed, or by a free or free-with-ads provider. Renting or buying does not count. The same list applies in every group.
+
+| Story                                             | User need                                                                                                                                          | Executable coverage                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **US35 — List the services I pay for**            | As a member, I can record the streaming services I pay for, change them, and clear them, so my groups know where I can watch without paying extra. | `@US35`, [watchability.feature](../features/watchability.feature); [subscription model specs](../spec/models/streaming_subscription_spec.rb), [profile request specs](../spec/requests/profiles_spec.rb), [profile form tests](../app/frontend/test/profile-services.test.tsx).                                                                   |
+| **US36 — See who can watch without paying extra** | As a member, I can see whether a watchlist or ranked title is on everyone's services, or which friends would have to rent or cannot watch it.      | `@US36`, [watchability.feature](../features/watchability.feature); [group watchability specs](../spec/services/group_watchability_spec.rb), [watchlist](../spec/requests/watchlist_items_spec.rb) and [picks](../spec/requests/suggestions_spec.rb) request specs.                                                                                |
+| **US37 — Filter to what we can all watch**        | As a member, I can hide watchlist titles and ranked picks that someone would have to pay extra for, then show the full lists again.                | `@US37`, [watchability.feature](../features/watchability.feature); [filter navigation request specs](../spec/requests/availability_filtering_spec.rb), [watchlist](../spec/requests/watchlist_items_spec.rb) and [picks](../spec/requests/suggestions_spec.rb) request specs, [filter control tests](../app/frontend/test/watchability.test.tsx). |
+
+Acceptance criteria for **US35**:
+
+- The profile lists a fixed set of US subscription services. Checking services and saving persists them, and saving again replaces the previous set.
+- Profile choices and member service badges pair each service name with its corresponding logo. Names and checkbox labels remain usable if an image cannot load.
+- Saving with nothing checked clears the list. An id outside the catalogue is ignored and is not stored.
+- The list belongs to the member, so it is the same in every group. Another member cannot change it, and saving services does not change the display name, email, or password.
+- On the members page, each member's saved services appear by name in catalogue order. A member with none saved is shown as having no services. The page does not include provider ids.
+
+Acceptance criteria for **US36**:
+
+- On the watchlist and on ranked picks, a catalogue title says **On everyone's services** when every current member is covered.
+- A member is covered by a service they saved when that service streams the title, or when the title is free or free with ads. Rent and buy never cover a member.
+- Members may use different services to watch the same title. Changing a member's services updates coverage on the next list visit and names that member if they are no longer covered.
+- Otherwise the title names the uncovered members in display-name order: **Sam needs a rental** when it can be rented or bought, and **Not available for Sam** when it cannot.
+- A manually added title, a title with no US providers, and a title whose availability cannot be loaded each explain that, and are not described as on everyone's services.
+- Someone outside the group cannot see the labels. Group pages do not include other members' service ids.
+
+Acceptance criteria for **US37**:
+
+- **Everyone can watch** on the watchlist and ranked picks shows only included titles; **All titles** restores the full list. Both choices show counts, and changing the filter announces loading and the resulting count.
+- Rent-only titles, titles missing from someone's services, manual titles, and titles whose availability cannot be loaded are hidden.
+- Turning the filter off shows the full list again. Remaining picks keep their score order and display consecutive ranks while the filter is on.
+- The filter stays active when rating, adding or removing titles, moving between group tabs, and opening a title to update progress or discussion.
+- An empty filtered list offers **Show all titles** and a link to service settings without opening the add-title form. Service settings show selected and unsaved choices, and **Save and return** goes back to the same list and filter.
+- A signed-out visitor is sent to sign in, and an outsider receives not found.
+
+Run these stories with `bundle exec cucumber --tags @US35`, `@US36`, or `@US37`.
+
+React regression coverage additionally checks [service logos and bundled assets](../app/frontend/test/streaming-service-logo.test.tsx), [provider logos](../app/frontend/test/watch-providers.test.tsx), [watchlist mutations](../app/frontend/test/watchlist.test.tsx), [episode progress](../app/frontend/test/episode-progress.test.tsx), [discussion](../app/frontend/test/episode-discussion.test.tsx), [member actions](../app/frontend/test/pages.test.tsx), and [filtered rank numbers](../app/frontend/test/suggestions.test.tsx). Mutation tests exercise the actual form handlers with filtering both enabled and disabled, asserting the outgoing request URLs.
 
 ## Iteration 2 additions
 
@@ -184,6 +225,15 @@ Acceptance criteria for **US34**:
 - Typed-in shows and shows whose counts are unavailable keep the earlier behaviour: the next episode stays in the same season.
 
 ## Two-user demonstration
+
+To demonstrate US35–US37, set up the two accounts and shared group below, then use catalogue titles whose current US providers are shown on their detail pages:
+
+1. **Alice and Bob:** Open **Profile**, choose the services each person pays for, and save. Confirm selected counts, unsaved/saved feedback, readable service names, and corresponding logos. On the group's **Members** tab, confirm both service lists appear.
+2. Add two catalogue titles everyone can watch, one that a member would need to pay extra for, and a manual title to the watchlist and picks. Rate the picks differently. Check the named coverage labels, then choose **Everyone can watch**. Confirm the count matches the remaining titles, the manual title is hidden, and the remaining picks retain score order with consecutive ranks.
+3. While filtered, rate a pick, move between group tabs, and open a watchlist title. Return to the list and confirm the filter is still selected. **All titles** should restore the complete list.
+4. From a filtered list, open service settings, change a service, and choose **Save and return**. Confirm the same group list and filter return with updated counts and coverage. Check the empty-state recovery controls if no titles match, including that the add-title form remains closed until requested.
+
+Live provider availability can change. The tagged scenarios use fixed responses to verify members using different services, a member losing coverage, rental-only exclusions, and the order of multiple surviving ranked picks.
 
 To demonstrate US19–US22, follow the account/group setup below and complete these checks before deleting the temporary group:
 

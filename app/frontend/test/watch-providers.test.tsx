@@ -56,6 +56,31 @@ describe("streaming availability", () => {
     expect(screen.queryByText("Free with ads")).not.toBeInTheDocument();
   });
 
+  it("pairs each provider with its supplied logo while keeping its visible name", () => {
+    render(
+      <WatchProvidersSection
+        availability={{
+          ...providers,
+          provider_logos: {
+            Netflix: "https://image.tmdb.org/t/p/w92/netflix.png",
+            "Amazon Video": "https://image.tmdb.org/t/p/w92/amazon.png",
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Netflix").closest("li")?.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://image.tmdb.org/t/p/w92/netflix.png",
+    );
+    expect(screen.getByText("Amazon Video").closest("li")?.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://image.tmdb.org/t/p/w92/amazon.png",
+    );
+    expect(screen.getByText("Plex")).toBeVisible();
+    expect(screen.getByText("Plex").closest("li")?.querySelector("img")).toBeNull();
+  });
+
   it("explains when no US providers are listed", () => {
     render(
       <WatchProvidersSection
