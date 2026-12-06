@@ -1,6 +1,8 @@
 import { Link } from "@inertiajs/react";
 import type { ReactNode } from "react";
 
+import { availabilityPath } from "../types/availability";
+
 export type GroupTab = "watchlist" | "picks" | "members";
 
 const TABS: { key: GroupTab; label: string }[] = [
@@ -13,17 +15,22 @@ export default function GroupHeader({
   group,
   current,
   nested = false,
+  filtering = false,
   actions,
 }: {
   group: { id: number; name: string };
   current: GroupTab;
   nested?: boolean;
+  filtering?: boolean;
   actions?: ReactNode;
 }) {
   return (
     <header className="group-header">
       {nested ? (
-        <Link className="group-name" href={`/groups/${group.id}/watchlist`}>
+        <Link
+          className="group-name"
+          href={availabilityPath(`/groups/${group.id}/watchlist`, filtering)}
+        >
           {group.name}
         </Link>
       ) : (
@@ -34,7 +41,7 @@ export default function GroupHeader({
           {TABS.map((tab) => (
             <Link
               key={tab.key}
-              href={`/groups/${group.id}/${tab.key}`}
+              href={availabilityPath(`/groups/${group.id}/${tab.key}`, filtering)}
               className="group-tab"
               aria-current={current === tab.key ? (nested ? "true" : "page") : undefined}
             >

@@ -69,8 +69,14 @@ function discussion(overrides: Partial<Discussion> = {}): Discussion {
   };
 }
 
-function renderSection(data: Discussion | null = discussion()) {
-  page.props = { ...shared, group: { id: 7 }, item: { id: 11 }, discussion: data ?? undefined };
+function renderSection(data: Discussion | null = discussion(), filtering = false) {
+  page.props = {
+    ...shared,
+    group: { id: 7 },
+    item: { id: 11 },
+    discussion: data ?? undefined,
+    filtering,
+  };
   return render(<EpisodeDiscussionSection />);
 }
 
@@ -164,32 +170,35 @@ describe("reading the discussion", () => {
 });
 
 describe("posting a comment", () => {
-  it("defaults to the viewer's episode, submits, and clears the comment on success", async () => {
-    const user = userEvent.setup();
-    renderSection();
+  it.each([false, true])(
+    "submits for the selected episode and clears the comment on success (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      renderSection(discussion(), filtering);
 
-    expect(screen.getByLabelText("Season")).toHaveValue(1);
-    expect(screen.getByLabelText("Episode")).toHaveValue(4);
-    expect(screen.getByLabelText("Comment on S1 E4")).toHaveAttribute("maxlength", "1000");
-    await user.clear(screen.getByLabelText("Episode"));
-    await user.type(screen.getByLabelText("Episode"), "3");
-    expect(screen.getByLabelText("Comment on S1 E3")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Comment on S1 E3"), "Mark's office!");
-    await user.click(screen.getByRole("button", { name: "Post comment" }));
+      expect(screen.getByLabelText("Season")).toHaveValue(1);
+      expect(screen.getByLabelText("Episode")).toHaveValue(4);
+      expect(screen.getByLabelText("Comment on S1 E4")).toHaveAttribute("maxlength", "1000");
+      await user.clear(screen.getByLabelText("Episode"));
+      await user.type(screen.getByLabelText("Episode"), "3");
+      expect(screen.getByLabelText("Comment on S1 E3")).toBeInTheDocument();
+      await user.type(screen.getByLabelText("Comment on S1 E3"), "Mark's office!");
+      await user.click(screen.getByRole("button", { name: "Post comment" }));
 
-    const [url, data, options] = postRequest.mock.calls[0];
-    expect(url).toBe("/groups/7/watchlist/11/comments");
-    expect(data).toEqual({ season: "1", episode: "3", body: "Mark's office!" });
-    expect(options?.preserveScroll).toBe(true);
-    act(() => options?.onStart?.(visit));
-    expect(screen.getByRole("button", { name: "Posting…" })).toBeDisabled();
-    act(() => {
-      options?.onSuccess?.(nextPage);
-      options?.onFinish?.(visit);
-    });
-    expect(screen.getByLabelText(/^Comment/)).toHaveValue("");
-    expect(screen.getByLabelText("Episode")).toHaveValue(3);
-  });
+      const [url, data, options] = postRequest.mock.calls[0];
+      expect(url).toBe(`/groups/7/watchlist/11/comments${filtering ? "?where=everyone" : ""}`);
+      expect(data).toEqual({ season: "1", episode: "3", body: "Mark's office!" });
+      expect(options?.preserveScroll).toBe(true);
+      act(() => options?.onStart?.(visit));
+      expect(screen.getByRole("button", { name: "Posting…" })).toBeDisabled();
+      act(() => {
+        options?.onSuccess?.(nextPage);
+        options?.onFinish?.(visit);
+      });
+      expect(screen.getByLabelText(/^Comment/)).toHaveValue("");
+      expect(screen.getByLabelText("Episode")).toHaveValue(3);
+    },
+  );
 
   it("shows the server's explanation for an episode beyond the viewer's progress", async () => {
     const user = userEvent.setup();
@@ -217,29 +226,32 @@ describe("posting a comment", () => {
 });
 
 describe("deleting a comment", () => {
-  it("offers deletion only where allowed and asks for confirmation", async () => {
-    const user = userEvent.setup();
-    renderSection();
+  it.each([false, true])(
+    "offers deletion only where allowed and asks for confirmation (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      renderSection(discussion(), filtering);
 
-    expect(screen.getAllByRole("button", { name: /Delete comment/ })).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Delete comment by Larissa" }));
-    expect(screen.getByText("Delete this comment?")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Delete comment by Larissa" })).toHaveFocus();
-    expect(deleteRequest).not.toHaveBeenCalled();
+      expect(screen.getAllByRole("button", { name: /Delete comment/ })).toHaveLength(1);
+      await user.click(screen.getByRole("button", { name: "Delete comment by Larissa" }));
+      expect(screen.getByText("Delete this comment?")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.getByRole("button", { name: "Delete comment by Larissa" })).toHaveFocus();
+      expect(deleteRequest).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Delete comment by Larissa" }));
-    await user.click(screen.getByRole("button", { name: "Yes, delete" }));
-    const [url, options] = deleteRequest.mock.calls[0];
-    expect(url).toBe("/groups/7/watchlist/11/comments/32");
-    expect(options?.preserveScroll).toBe(true);
-    act(() => options?.onStart?.(visit));
-    expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    act(() => options?.onFinish?.(visit));
-    expect(screen.getByRole("button", { name: "Yes, delete" })).toBeEnabled();
-  });
+      await user.click(screen.getByRole("button", { name: "Delete comment by Larissa" }));
+      await user.click(screen.getByRole("button", { name: "Yes, delete" }));
+      const [url, options] = deleteRequest.mock.calls[0];
+      expect(url).toBe(`/groups/7/watchlist/11/comments/32${filtering ? "?where=everyone" : ""}`);
+      expect(options?.preserveScroll).toBe(true);
+      act(() => options?.onStart?.(visit));
+      expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      act(() => options?.onFinish?.(visit));
+      expect(screen.getByRole("button", { name: "Yes, delete" })).toBeEnabled();
+    },
+  );
 });
 
 describe("formatCommentTime", () => {

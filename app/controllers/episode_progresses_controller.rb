@@ -1,4 +1,6 @@
 class EpisodeProgressesController < InertiaController
+  include AvailabilityFiltering
+
   ERROR_MESSAGES = {
     season: "Enter a season number from 1 to 9999.",
     episode: "Enter an episode number from 1 to 9999."
@@ -15,7 +17,7 @@ class EpisodeProgressesController < InertiaController
       progress = @item.episode_progresses.find_or_initialize_by(user: current_user)
       position = next_position(progress)
       unless position
-        return redirect_to group_watchlist_item_path(@group, @item),
+        return redirect_to group_watchlist_item_path(@group, @item, **availability_filter_options),
           notice: "You've watched every episode.", status: :see_other
       end
 
@@ -27,10 +29,10 @@ class EpisodeProgressesController < InertiaController
     end
 
     if saved
-      redirect_to group_watchlist_item_path(@group, @item),
+      redirect_to group_watchlist_item_path(@group, @item, **availability_filter_options),
         notice: "Watched up to #{format_position(progress.position)}.", status: :see_other
     else
-      redirect_to group_watchlist_item_path(@group, @item),
+      redirect_to group_watchlist_item_path(@group, @item, **availability_filter_options),
         inertia: { errors: friendly_errors(progress) }, status: :see_other
     end
   end
@@ -38,7 +40,7 @@ class EpisodeProgressesController < InertiaController
   def destroy
     @item.episode_progresses.where(user: current_user).delete_all
 
-    redirect_to group_watchlist_item_path(@group, @item), notice: "Progress cleared.", status: :see_other
+    redirect_to group_watchlist_item_path(@group, @item, **availability_filter_options), notice: "Progress cleared.", status: :see_other
   end
 
   private

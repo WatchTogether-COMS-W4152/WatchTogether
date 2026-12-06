@@ -72,21 +72,23 @@ class TmdbClient
       raise InvalidSelection, "Choose a valid movie or TV show."
     end
 
-    @cache.fetch([ "tmdb", "watch_providers", media_type, tmdb_id.to_s, "US", "ids" ], expires_in: 12.hours) do
+    @cache.fetch([ "tmdb", "watch_providers", media_type, tmdb_id.to_s, "US", "ids_and_logos" ], expires_in: 12.hours) do
       data = request("#{media_type}/#{tmdb_id}/watch/providers")
       results = data["results"]
       raise Unavailable, UNAVAILABLE_MESSAGE unless results.is_a?(Hash)
 
       country = results["US"]
       country = {} unless country.is_a?(Hash)
-      streaming, streaming_ids = provider_lists(country["flatrate"])
-      rent, rent_ids = provider_lists(country["rent"])
-      buy, buy_ids = provider_lists(country["buy"])
-      free, free_ids = provider_lists(country["free"])
-      ads, ads_ids = provider_lists(country["ads"])
+      provider_logos = {}
+      streaming, streaming_ids = provider_lists(country["flatrate"], logos: provider_logos)
+      rent, rent_ids = provider_lists(country["rent"], logos: provider_logos)
+      buy, buy_ids = provider_lists(country["buy"], logos: provider_logos)
+      free, free_ids = provider_lists(country["free"], logos: provider_logos)
+      ads, ads_ids = provider_lists(country["ads"], logos: provider_logos)
 
       {
         region: "US",
+        provider_logos: provider_logos,
         streaming: streaming, streaming_ids: streaming_ids,
         rent: rent, rent_ids: rent_ids,
         buy: buy, buy_ids: buy_ids,
@@ -100,9 +102,13 @@ class TmdbClient
     "https://image.tmdb.org/t/p/w342#{path}" if path.is_a?(String) && path.match?(/\A\/[A-Za-z0-9_-]+\.(jpg|png|webp)\z/i)
   end
 
+  def self.provider_logo_url(path)
+    "https://image.tmdb.org/t/p/w92#{path}" if path.is_a?(String) && path.match?(/\A\/[A-Za-z0-9_-]+\.(jpg|png|webp)\z/i)
+  end
+
   private
 
-  def provider_lists(providers)
+  def provider_lists(providers, logos:)
     names = []
     ids = []
     return [ names, ids ] unless providers.is_a?(Array)
@@ -117,6 +123,8 @@ class TmdbClient
       next if name.empty?
 
       names << name unless names.include?(name)
+      logo = self.class.provider_logo_url(provider["logo_path"])
+      logos[name] ||= logo if logo
       id = provider["provider_id"]
       ids << id if id.is_a?(Integer) && id.positive? && !ids.include?(id)
     end

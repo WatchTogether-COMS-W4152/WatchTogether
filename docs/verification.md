@@ -1,5 +1,27 @@
 # Verification record
 
+## Streaming filters and logos — December 6, 2026
+
+Measured locally in Docker with SQLite on `Streaming-Service-Group-Matching` at `624b41f` plus the working-tree filter, logo, and test changes.
+
+| Check                          | Result                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| RSpec                          | 385 examples passed; 99.78% line coverage (917/919), 96.15% branch coverage (325/338). |
+| Cucumber                       | 119 scenarios and 1540 steps passed, covering all 37 tagged stories.                   |
+| Cucumber coverage              | 96.08% line coverage (883/919), 78.99% branch coverage (267/338).                      |
+| Vitest / React Testing Library | 141 tests passed.                                                                      |
+| TypeScript, oxlint, oxfmt      | Passed.                                                                                |
+| RuboCop                        | All 9 Ruby files changed in this coverage follow-up passed, with no offenses.          |
+| Git diff                       | No whitespace errors.                                                                  |
+
+RSpec now rejects unstubbed `Net::HTTP` connections before opening a socket and supplies a fake default TMDB credential per example. Guard regression tests cover class and instance requests and confirm an accidental provider lookup cannot be swallowed as an upstream outage. The guard exposed six episode-progress/discussion examples, which now supply explicit provider responses. Service tests continue exercising the real TMDB client with HTTP response doubles.
+
+US36 now verifies that different members can use different subscriptions for the same title, that an uncovered third member prevents inclusion, and that changing a member's services changes coverage on both lists. US37 verifies multiple surviving picks keep their scores and tie-breaking order after a middle-ranked title is excluded; frontend assertions verify consecutive displayed ranks.
+
+Frontend regression tests check the actual request URLs with filtering both enabled and disabled for watchlist actions, episode progress, comments, member actions, invitation resets, and suggestion creation. Logo tests cover all nine bundled PNG assets, supplied provider URLs, unknown services, failed images, replacement sources, and integration with profile choices, member badges, and provider names. Request coverage also verifies provider-logo metadata reaches the title page.
+
+Both Ruby suites independently enforce 90% line coverage. These percentages cover application controllers, models, and services; React is tested separately. Cucumber uses Rails requests and does not execute JavaScript. These results apply to the local working tree, not a new CI run or deployment.
+
 ## Iteration 2 — November 23, 2026
 
 Measured on `main` at `75d1f0d` plus the iteration 2 story and documentation update, on macOS with Ruby 4.0.10, Node 24.16.0, and SQLite.

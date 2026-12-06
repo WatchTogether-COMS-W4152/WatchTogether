@@ -1,6 +1,7 @@
 import { router, useForm, usePage } from "@inertiajs/react";
 import { useState } from "react";
 
+import { availabilityPath } from "../types/availability";
 import {
   formatEpisode,
   type EpisodePosition,
@@ -16,6 +17,7 @@ type ProgressPageProps = {
   group: { id: number };
   item: { id: number };
   episode_progress?: EpisodeProgressData;
+  filtering?: boolean;
 };
 
 export default function EpisodeProgressSection(_props: Record<string, unknown>) {
@@ -23,7 +25,10 @@ export default function EpisodeProgressSection(_props: Record<string, unknown>) 
   if (!props.episode_progress) return null;
   return (
     <EpisodeProgressPanel
-      path={`/groups/${props.group.id}/watchlist/${props.item.id}/progress`}
+      path={availabilityPath(
+        `/groups/${props.group.id}/watchlist/${props.item.id}/progress`,
+        props.filtering,
+      )}
       progress={props.episode_progress}
       currentUserId={props.auth.user?.id}
     />

@@ -48,7 +48,8 @@ class GroupWatchability
   def covered?(member, availability)
     return true if Array(availability[:free]).any? || Array(availability[:ads]).any?
 
-    (member.streaming_subscriptions.map(&:provider_id) & Array(availability[:streaming_ids])).any?
+    provider_ids = StreamingService.provider_ids_for(member.streaming_subscriptions.map(&:provider_id))
+    (provider_ids & Array(availability[:streaming_ids])).any?
   end
 
   def gap_label(members, availability)

@@ -53,12 +53,19 @@
 }
 
 .watch-providers-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
   padding: var(--space-2, 8px) var(--space-3, 12px);
   background: var(--sunk, #88888820);
   border-radius: var(--radius-sm, 4px);
   font-size: 14px;
   overflow-wrap: anywhere;
   max-width: 100%;
+}
+
+.watch-providers-list li > span {
+  min-width: 0;
 }
 
 .watch-providers p {

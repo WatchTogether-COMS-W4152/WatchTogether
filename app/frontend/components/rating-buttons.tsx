@@ -1,14 +1,17 @@
 import { router } from "@inertiajs/react";
 import { useState } from "react";
 
+import { availabilityPath } from "../types/availability";
 import { RATING_OPTIONS, type Suggestion } from "../types/voting";
 
 export default function RatingButtons({
   groupId,
   suggestion,
+  filtering = false,
 }: {
   groupId: number;
   suggestion: Suggestion;
+  filtering?: boolean;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +29,10 @@ export default function RatingButtons({
               aria-pressed={active}
               disabled={pending}
               onClick={() => {
-                const path = `/groups/${groupId}/picks/${suggestion.id}/vote`;
+                const path = availabilityPath(
+                  `/groups/${groupId}/picks/${suggestion.id}/vote`,
+                  filtering,
+                );
                 const options = {
                   preserveScroll: true,
                   onStart: () => {

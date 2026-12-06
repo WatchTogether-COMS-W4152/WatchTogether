@@ -49,6 +49,7 @@ RSpec.describe "Watchlist item page", type: :request do
     let(:providers) do
       {
         region: "US",
+        provider_logos: { "Netflix" => "https://image.tmdb.org/t/p/w92/netflix.png" },
         streaming: [ "Netflix" ],
         rent: [ "Amazon Video" ],
         buy: [ "Apple TV Store" ],

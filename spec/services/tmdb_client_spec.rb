@@ -217,11 +217,11 @@ RSpec.describe TmdbClient do
       http = stub_response({
         "results" => {
           "US" => {
-            "flatrate" => [ { "provider_name" => "Netflix" } ],
-            "rent" => [ { "provider_name" => "Amazon Video" } ],
-            "buy" => [ { "provider_name" => "Apple TV" } ],
-            "free" => [ { "provider_name" => "Plex" } ],
-            "ads" => [ { "provider_name" => "Tubi" } ]
+            "flatrate" => [ { "provider_name" => "Netflix", "logo_path" => "/netflix.jpg" } ],
+            "rent" => [ { "provider_name" => "Amazon Video", "logo_path" => "/amazon.png" } ],
+            "buy" => [ { "provider_name" => "Apple TV", "logo_path" => "/apple.webp" } ],
+            "free" => [ { "provider_name" => "Plex", "logo_path" => "/plex.jpg" } ],
+            "ads" => [ { "provider_name" => "Tubi", "logo_path" => "/tubi.jpg" } ]
           },
           "GB" => {
             "flatrate" => [ { "provider_name" => "BBC iPlayer" } ]
@@ -231,6 +231,13 @@ RSpec.describe TmdbClient do
 
       expected = {
         region: "US",
+        provider_logos: {
+          "Netflix" => "https://image.tmdb.org/t/p/w92/netflix.jpg",
+          "Amazon Video" => "https://image.tmdb.org/t/p/w92/amazon.png",
+          "Apple TV" => "https://image.tmdb.org/t/p/w92/apple.webp",
+          "Plex" => "https://image.tmdb.org/t/p/w92/plex.jpg",
+          "Tubi" => "https://image.tmdb.org/t/p/w92/tubi.jpg"
+        },
         streaming: [ "Netflix" ], streaming_ids: [],
         rent: [ "Amazon Video" ], rent_ids: [],
         buy: [ "Apple TV" ], buy_ids: [],
@@ -250,6 +257,7 @@ RSpec.describe TmdbClient do
 
       expect(client.watch_providers("tv", 11)).to eq({
         region: "US",
+        provider_logos: {},
         streaming: [], streaming_ids: [],
         rent: [], rent_ids: [],
         buy: [], buy_ids: [],
@@ -295,6 +303,27 @@ RSpec.describe TmdbClient do
 
       expect { client.watch_providers("movie", -1) }
         .to raise_error(TmdbClient::InvalidSelection)
+    end
+
+    it "ignores unsafe or missing logo paths without hiding provider names" do
+      unsafe_paths = [ nil, 123, "", "//evil.example/logo.png", "https://evil.example/logo.png",
+        "/../logo.png", "/logo.svg", "/logo.png?redirect=evil", "/nested/logo.png" ]
+      malformed = unsafe_paths.each_with_index.map do |path, index|
+        { "provider_name" => "Provider #{index}", "logo_path" => path }
+      end
+      stub_response({ "results" => { "US" => {
+        "flatrate" => malformed + [
+          { "provider_name" => " Netflix ", "logo_path" => "/netflix-logo_1.PNG" },
+          { "provider_name" => "Netflix", "logo_path" => "https://evil.example/logo.png" },
+          { "provider_name" => " ", "logo_path" => "/empty.jpg" },
+          { "provider_name" => 123, "logo_path" => "/invalid.jpg" }
+        ]
+      } } })
+
+      result = client.watch_providers("movie", 11)
+
+      expect(result[:streaming]).to eq(malformed.map { |provider| provider["provider_name"] } + [ "Netflix" ])
+      expect(result[:provider_logos]).to eq("Netflix" => "https://image.tmdb.org/t/p/w92/netflix-logo_1.PNG")
     end
 
     it "handles malformed availability responses" do

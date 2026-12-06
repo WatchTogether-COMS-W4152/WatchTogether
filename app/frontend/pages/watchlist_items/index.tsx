@@ -7,11 +7,11 @@ import GroupHeader from "../../components/group-header";
 import Layout from "../../components/layout";
 import { MediaMeta, Poster } from "../../components/media-details";
 import {
-  EMPTY_FILTER_MESSAGE,
   WatchabilityFilter,
   WatchabilityLabel,
   type Watchability,
 } from "../../components/watchability";
+import { availabilityPath, type AvailabilitySummary } from "../../types/availability";
 import type { MediaMetadata } from "../../types/catalog";
 import type { EpisodePosition } from "../../types/episodes";
 
@@ -32,18 +32,27 @@ export default function Watchlist({
   group,
   watchlist_items,
   filtering = false,
+  availability_summary: summary,
 }: {
   group: Group;
   watchlist_items: WatchlistItem[];
   filtering?: boolean;
+  availability_summary?: AvailabilitySummary;
 }) {
-  const [adding, setAdding] = useState(watchlist_items.length === 0);
+  const availability = summary ?? {
+    total_count: watchlist_items.length,
+    included_count: watchlist_items.filter((item) => item.watchability?.included).length,
+    services_selected: true,
+  };
+  const [adding, setAdding] = useState(!filtering && availability.total_count === 0);
+  const path = `/groups/${group.id}/watchlist`;
 
   return (
     <Layout title={`Watchlist · ${group.name}`} section="groups">
       <GroupHeader
         group={group}
         current="watchlist"
+        filtering={filtering}
         actions={
           !adding && (
             <button
@@ -60,29 +69,28 @@ export default function Watchlist({
       {adding && (
         <AddTitleForm
           groupId={group.id}
-          action={`/groups/${group.id}/watchlist`}
+          action={availabilityPath(path, filtering)}
           submitLabel="Add to watchlist"
-          onClose={watchlist_items.length > 0 ? () => setAdding(false) : undefined}
+          onClose={availability.total_count > 0 || filtering ? () => setAdding(false) : undefined}
         />
       )}
 
-      {(watchlist_items.length > 0 || filtering) && (
-        <WatchabilityFilter filtering={filtering} path={`/groups/${group.id}/watchlist`} />
-      )}
+      <WatchabilityFilter filtering={filtering} path={path} summary={availability} />
 
       <section aria-labelledby="watchlist-titles">
         <h2 id="watchlist-titles" className="visually-hidden">
           Movies and shows
         </h2>
-        {filtering && watchlist_items.length === 0 ? (
-          <p className="muted">{EMPTY_FILTER_MESSAGE}</p>
-        ) : watchlist_items.length === 0 ? (
+        {filtering && watchlist_items.length === 0 ? null : watchlist_items.length === 0 ? (
           <p className="muted">Nothing on the watchlist yet.</p>
         ) : (
           <ul className="poster-grid">
             {watchlist_items.map((item) => (
               <li key={item.id}>
-                <Link className="poster-card" href={`/groups/${group.id}/watchlist/${item.id}`}>
+                <Link
+                  className="poster-card"
+                  href={availabilityPath(`${path}/${item.id}`, filtering)}
+                >
                   <Poster title={item.title} poster_url={item.poster_url}>
                     {item.next_episode && !item.watched ? (
                       <EpisodeCode position={item.next_episode} next />

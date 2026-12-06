@@ -1,6 +1,7 @@
 import { router, useForm, usePage } from "@inertiajs/react";
 import { useState } from "react";
 
+import { availabilityPath } from "../types/availability";
 import {
   formatCommentTime,
   formatEpisode,
@@ -18,6 +19,7 @@ type DiscussionPageProps = {
   group: { id: number };
   item: { id: number };
   discussion?: Discussion;
+  filtering?: boolean;
 };
 
 function hiddenLabel({ hidden_count: count }: DiscussionEpisode) {
@@ -25,7 +27,7 @@ function hiddenLabel({ hidden_count: count }: DiscussionEpisode) {
 }
 
 export default function EpisodeDiscussionSection(_props: Record<string, unknown>) {
-  const { group, item, discussion } = usePage<DiscussionPageProps>().props;
+  const { group, item, discussion, filtering } = usePage<DiscussionPageProps>().props;
   if (!discussion) return null;
 
   const basePath = `/groups/${group.id}/watchlist/${item.id}/comments`;
@@ -60,7 +62,7 @@ export default function EpisodeDiscussionSection(_props: Record<string, unknown>
                     <Comment
                       key={comment.id}
                       comment={comment}
-                      path={`${basePath}/${comment.id}`}
+                      path={availabilityPath(`${basePath}/${comment.id}`, filtering)}
                     />
                   ))}
                 </ul>
@@ -77,7 +79,7 @@ export default function EpisodeDiscussionSection(_props: Record<string, unknown>
       {position ? (
         <CommentForm
           key={`${position.season}-${position.episode}`}
-          path={basePath}
+          path={availabilityPath(basePath, filtering)}
           position={position}
           maxLength={discussion.max_body_length}
         />

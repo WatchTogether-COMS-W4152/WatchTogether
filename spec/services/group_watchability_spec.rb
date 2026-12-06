@@ -39,6 +39,29 @@ RSpec.describe GroupWatchability, type: :service do
     expect(result).to eq("included" => true, "label" => "On everyone's services")
   end
 
+  it "includes a title when members can watch on different services" do
+    alice = member("Alice", 8)
+    bob = member("Bob", 15)
+
+    result = result_for(title, [ alice, bob ], availability(
+      streaming: [ "Netflix", "Hulu" ], streaming_ids: [ 8, 15 ]
+    ))
+
+    expect(result).to eq("included" => true, "label" => "On everyone's services")
+  end
+
+  it "names only the uncovered member when the others use different services" do
+    alice = member("Alice", 8)
+    bob = member("Bob", 15)
+    carol = member("Carol", 9)
+
+    result = result_for(title, [ carol, bob, alice ], availability(
+      streaming: [ "Netflix", "Hulu" ], streaming_ids: [ 8, 15 ], rent: [ "Amazon Video" ]
+    ))
+
+    expect(result).to eq("included" => false, "label" => "Carol needs a rental")
+  end
+
   it "includes a free or ad-supported title when a member has listed no services" do
     alice = member("Alice")
 
@@ -47,6 +70,36 @@ RSpec.describe GroupWatchability, type: :service do
 
     expect(free).to eq("included" => true, "label" => "On everyone's services")
     expect(ads).to eq("included" => true, "label" => "On everyone's services")
+  end
+
+  [ 531, 2303, 2616 ].each do |provider_id|
+    it "matches an existing Paramount Plus subscription to TMDB provider #{provider_id}" do
+      alice = member("Alice", 531)
+
+      result = result_for(title, [ alice ], availability(streaming: [ "Paramount Plus" ], streaming_ids: [ provider_id ]))
+
+      expect(result).to eq("included" => true, "label" => "On everyone's services")
+      expect(alice.streaming_subscriptions.pluck(:provider_id)).to eq([ 531 ])
+    end
+  end
+
+  it "does not cover another member's service with a Paramount provider alias" do
+    alice = member("Alice", 8)
+
+    result = result_for(title, [ alice ], availability(streaming: [ "Paramount Plus Premium" ], streaming_ids: [ 2303 ]))
+
+    expect(result).to eq("included" => false, "label" => "Not available for Alice")
+  end
+
+  it "does not cover Paramount rentals or purchases with a subscription" do
+    alice = member("Alice", 531)
+
+    result = result_for(title, [ alice ], availability(
+      rent: [ "Paramount Plus Premium" ], rent_ids: [ 2303 ],
+      buy: [ "Paramount Plus Essential" ], buy_ids: [ 2616 ]
+    ))
+
+    expect(result).to eq("included" => false, "label" => "Alice needs a rental")
   end
 
   it "does not treat rent or buy as covered, and names uncovered members in display-name order" do

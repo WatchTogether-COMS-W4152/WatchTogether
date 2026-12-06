@@ -251,6 +251,48 @@ RSpec.describe "Group suggestions", type: :request do
       expect(page_props["suggestions"].sole["score"]).to eq(2)
     end
 
+    it "preserves scores and tie-breaking order when filtering out a middle-ranked pick" do
+      arrival = suggest("Arrival")
+      heat = suggest("Heat")
+      rental = suggest("Paper Moons")
+      zodiac = suggest("Zodiac")
+      [ arrival, heat, rental, zodiac ].each_with_index do |suggestion, index|
+        suggestion.update!(tmdb_id: 11 + index, media_type: "movie")
+      end
+      Vote.create!(suggestion: arrival, user: owner, rating: "maybe")
+      Vote.create!(suggestion: arrival, user: member, rating: "maybe")
+      Vote.create!(suggestion: heat, user: owner, rating: "love")
+      Vote.create!(suggestion: rental, user: owner, rating: "love")
+      Vote.create!(suggestion: rental, user: member, rating: "maybe")
+      Vote.create!(suggestion: zodiac, user: owner, rating: "love")
+      Vote.create!(suggestion: zodiac, user: member, rating: "love")
+      [ arrival, heat, zodiac ].each do |suggestion|
+        allow(client).to receive(:watch_providers).with("movie", suggestion.tmdb_id).and_return(
+          region: "US", streaming: [ "Netflix" ], streaming_ids: [ 8 ], rent: [], buy: [], free: [], ads: []
+        )
+      end
+      allow(client).to receive(:watch_providers).with("movie", rental.tmdb_id).and_return(
+        region: "US", streaming: [], streaming_ids: [], rent: [ "Amazon Video" ], buy: [], free: [], ads: []
+      )
+      sign_in(member)
+
+      get group_suggestions_path(group)
+      expect(page_props["suggestions"].map { |item| [ item["title"], item["score"] ] }).to eq(
+        [ [ "Zodiac", 4 ], [ "Paper Moons", 3 ], [ "Heat", 2 ], [ "Arrival", 2 ] ]
+      )
+
+      get group_suggestions_path(group, where: "everyone")
+      expect(page_props["suggestions"].map { |item| [ item["title"], item["score"] ] }).to eq(
+        [ [ "Zodiac", 4 ], [ "Heat", 2 ], [ "Arrival", 2 ] ]
+      )
+      expect(page_props["availability_summary"]).to include("total_count" => 4, "included_count" => 3)
+
+      get group_suggestions_path(group)
+      expect(page_props["suggestions"].map { |item| [ item["title"], item["score"] ] }).to eq(
+        [ [ "Zodiac", 4 ], [ "Paper Moons", 3 ], [ "Heat", 2 ], [ "Arrival", 2 ] ]
+      )
+    end
+
     it "hides the filtered picks from outsiders and signed-out visitors" do
       suggest("Arrival")
       get group_suggestions_path(group, where: "everyone")

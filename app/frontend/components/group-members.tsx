@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { GroupDetails } from "../types";
 import Avatar from "./avatar";
+import StreamingServiceLogo from "./streaming-service-logo";
 
 export type MemberPanel = { memberId: number; step: "actions" | "promote" | "remove" };
 
@@ -53,8 +54,15 @@ export default function GroupMembers({
                     {member.id === currentUserId && <span className="muted"> (you)</span>}
                     {member.role === "owner" && <span className="chip">Owner</span>}
                   </span>
-                  <p className="meta">
-                    {member.services?.length ? member.services.join(", ") : "No services listed"}
+                  <p className="meta member-services">
+                    {member.services?.length
+                      ? member.services.map((service) => (
+                          <span className="member-service" key={service}>
+                            <StreamingServiceLogo name={service} small />
+                            <span>{service}</span>
+                          </span>
+                        ))
+                      : "No services listed"}
                   </p>
                 </div>
                 {group.is_owner && member.id !== currentUserId && (

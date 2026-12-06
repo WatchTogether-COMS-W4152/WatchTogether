@@ -1,4 +1,5 @@
 import "../styles/watch-providers.css";
+import StreamingServiceLogo from "./streaming-service-logo";
 
 export type WatchProviders =
   | {
@@ -9,6 +10,7 @@ export type WatchProviders =
       buy: string[];
       free: string[];
       ads: string[];
+      provider_logos?: Record<string, string>;
     }
   | {
       status: "not_linked" | "unavailable";
@@ -48,7 +50,17 @@ export default function WatchProvidersSection({ availability }: { availability?:
               <h3>{label}</h3>
               <ul className="watch-providers-list">
                 {providers.map((provider) => (
-                  <li key={provider}>{provider}</li>
+                  <li key={provider}>
+                    <StreamingServiceLogo
+                      name={provider}
+                      src={
+                        availability.status === "available"
+                          ? availability.provider_logos?.[provider]
+                          : undefined
+                      }
+                    />
+                    <span>{provider}</span>
+                  </li>
                 ))}
               </ul>
             </div>

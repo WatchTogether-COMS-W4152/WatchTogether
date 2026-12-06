@@ -61,8 +61,10 @@ const suggestions: Suggestion[] = [
   },
 ];
 
-function renderPage(items: Suggestion[] = suggestions) {
-  return render(<Suggestions group={group} member_count={3} suggestions={items} />);
+function renderPage(items: Suggestion[] = suggestions, filtering = false) {
+  return render(
+    <Suggestions group={group} member_count={3} suggestions={items} filtering={filtering} />,
+  );
 }
 
 function item(title: string) {
@@ -84,6 +86,29 @@ beforeEach(() => {
 });
 
 describe("group ranking", () => {
+  it("numbers the filtered survivors consecutively while preserving their order and scores", () => {
+    render(
+      <Suggestions
+        group={group}
+        member_count={3}
+        filtering
+        availability_summary={{ total_count: 3, included_count: 2, services_selected: true }}
+        suggestions={[suggestions[0], suggestions[2]]}
+      />,
+    );
+
+    const rows = within(screen.getByRole("region", { name: "Ranking" })).getAllByRole("listitem");
+    expect(rows.map((row) => within(row).getByRole("heading").textContent)).toEqual([
+      "Paddington",
+      "Cats",
+    ]);
+    expect(rows.map((row) => row.querySelector(".rank")?.textContent)).toEqual(["1", "2"]);
+    expect(within(rows[0]).getByText("+3")).toBeVisible();
+    expect(within(rows[1]).getByText("−2")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Up" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 2 of 3 titles");
+  });
+
   it("lists titles in ranked order with scores, including negative ones", () => {
     renderPage();
     const titles = screen
@@ -132,24 +157,27 @@ describe("group ranking", () => {
 });
 
 describe("suggesting a title", () => {
-  it("submits the title, disables the button while pending, and clears the field on success", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole("button", { name: "Suggest a title" }));
-    await user.type(screen.getByLabelText("Title"), "Spirited Away");
-    await user.click(screen.getByRole("button", { name: "Add suggestion" }));
-    const [url, data, options] = postRequest.mock.calls[0];
-    expect(url).toBe("/groups/7/picks");
-    expect(data).toEqual({ title: "Spirited Away", manual_media_type: "" });
-    expect(options?.preserveScroll).toBe(true);
-    act(() => options?.onStart?.(visit));
-    expect(screen.getByRole("button", { name: "Adding…" })).toBeDisabled();
-    act(() => {
-      options?.onSuccess?.(nextPage);
-      options?.onFinish?.(visit);
-    });
-    expect(screen.getByLabelText("Title")).toHaveValue("");
-  });
+  it.each([false, true])(
+    "submits a title with pending and success feedback (filtering: %s)",
+    async (filtering) => {
+      const user = userEvent.setup();
+      renderPage(suggestions, filtering);
+      await user.click(screen.getByRole("button", { name: "Suggest a title" }));
+      await user.type(screen.getByLabelText("Title"), "Spirited Away");
+      await user.click(screen.getByRole("button", { name: "Add suggestion" }));
+      const [url, data, options] = postRequest.mock.calls[0];
+      expect(url).toBe(`/groups/7/picks${filtering ? "?where=everyone" : ""}`);
+      expect(data).toEqual({ title: "Spirited Away", manual_media_type: "" });
+      expect(options?.preserveScroll).toBe(true);
+      act(() => options?.onStart?.(visit));
+      expect(screen.getByRole("button", { name: "Adding…" })).toBeDisabled();
+      act(() => {
+        options?.onSuccess?.(nextPage);
+        options?.onFinish?.(visit);
+      });
+      expect(screen.getByLabelText("Title")).toHaveValue("");
+    },
+  );
 
   it("shows a server error beside the title field", async () => {
     const user = userEvent.setup();

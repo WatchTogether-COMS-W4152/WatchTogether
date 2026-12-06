@@ -50,6 +50,7 @@ RSpec.describe "Episode progress", type: :request do
 
     it "has no progress section for movies" do
       movie = group.watchlist_items.create!(title: "Up", tmdb_id: 14_160, media_type: "movie")
+      stub_empty_watch_providers("movie", movie.tmdb_id)
       sign_in(member)
 
       get group_watchlist_item_path(group, movie)
@@ -231,6 +232,7 @@ RSpec.describe "Episode progress", type: :request do
     end
 
     it "stops after the last episode of the show" do
+      stub_empty_watch_providers("tv", show.tmdb_id)
       show.episode_progresses.create!(user: owner, season: 2, episode: 2)
       show.episode_progresses.create!(user: member, season: 2, episode: 2)
       sign_in(member)
@@ -246,6 +248,7 @@ RSpec.describe "Episode progress", type: :request do
     end
 
     it "rejects seasons and episodes the show doesn't have" do
+      stub_empty_watch_providers("tv", show.tmdb_id)
       sign_in(member)
 
       put path, params: { season: "3", episode: "1" }

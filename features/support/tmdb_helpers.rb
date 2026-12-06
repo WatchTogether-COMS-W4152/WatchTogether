@@ -24,6 +24,12 @@ module TmdbHelpers
     },
     [ "movie", 616161 ] => {
       "results" => { "US" => { "flatrate" => [ { "provider_name" => "Hulu", "provider_id" => 15 } ] } }
+    },
+    [ "movie", 717171 ] => {
+      "results" => { "US" => { "flatrate" => [
+        { "provider_name" => "Netflix", "provider_id" => 8 },
+        { "provider_name" => "Hulu", "provider_id" => 15 }
+      ] } }
     }
   }.freeze
   TITLES = {
@@ -72,6 +78,10 @@ module TmdbHelpers
     [ "movie", 616161 ] => {
       "id" => 616161, "title" => "Night Shift", "media_type" => "movie", "release_date" => "2021-01-01",
       "overview" => "A movie on one subscription, with no rental.", "vote_average" => 6.8, "vote_count" => 15
+    },
+    [ "movie", 717171 ] => {
+      "id" => 717171, "title" => "Different Screens", "media_type" => "movie", "release_date" => "2022-01-01",
+      "overview" => "A movie available on two subscriptions, with no rental.", "vote_average" => 7.0, "vote_count" => 25
     }
   }.freeze
 

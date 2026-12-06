@@ -12,6 +12,7 @@ class StreamingService
   ].freeze
 
   IDS = CATALOG.map { |service| service.fetch(:id) }.freeze
+  TMDB_PROVIDER_IDS = { 531 => [ 531, 2303, 2616 ].freeze }.freeze
 
   def self.allowed?(provider_id)
     IDS.include?(provider_id)
@@ -19,5 +20,9 @@ class StreamingService
 
   def self.id_for(name)
     CATALOG.find { |service| service.fetch(:name) == name }&.fetch(:id)
+  end
+
+  def self.provider_ids_for(service_ids)
+    service_ids.flat_map { |id| TMDB_PROVIDER_IDS.fetch(id) { [ id ] } }
   end
 end

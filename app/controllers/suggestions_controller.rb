@@ -1,5 +1,6 @@
 class SuggestionsController < InertiaController
   include CatalogSelection
+  include AvailabilityFiltering
 
   rate_limit to: 30, within: 1.minute, only: :create, by: -> { current_user.id }, store: RATE_LIMIT_STORE,
     with: -> { render_error(429, "Too many suggestions. Try again in a minute.") }
@@ -27,11 +28,17 @@ class SuggestionsController < InertiaController
         watchability: GroupWatchability.for(suggestion, members: members, client: client)
       )
     end
+    availability_summary = {
+      total_count: suggestions.size,
+      included_count: suggestions.count { |suggestion| suggestion[:watchability]["included"] },
+      services_selected: current_user.streaming_subscriptions.exists?
+    }
     suggestions.select! { |suggestion| suggestion[:watchability]["included"] } if filtering
     render inertia: "suggestions/index", props: {
       group: @group.as_json(only: [ :id, :name ]).merge(is_owner: is_owner),
       member_count: @group.memberships.count,
       filtering: filtering,
+      availability_summary: availability_summary,
       suggestions: suggestions
     }
   end
@@ -39,7 +46,7 @@ class SuggestionsController < InertiaController
   def create
     suggestion = Suggestion.new(**selected_title_attributes, group: @group, suggested_by: current_user)
     if suggestion.save
-      redirect_to group_suggestions_path(@group), notice: "“#{suggestion.title}” was added.", status: :see_other
+      redirect_to group_suggestions_path(@group, **availability_filter_options), notice: "“#{suggestion.title}” was added.", status: :see_other
     else
       redirect_with_title_errors(suggestion.errors[:title])
     end
@@ -57,15 +64,15 @@ class SuggestionsController < InertiaController
         @group.watchlist_items.create!(suggestion.catalog_attributes.merge(source_suggestion: suggestion))
       end
     end
-    redirect_to group_suggestions_path(@group), notice: "“#{suggestion.title}” is on your watchlist.", status: :see_other
+    redirect_to group_suggestions_path(@group, **availability_filter_options), notice: "“#{suggestion.title}” is on your watchlist.", status: :see_other
   rescue ActiveRecord::RecordNotUnique
-    redirect_to group_suggestions_path(@group), notice: "That title is already on your watchlist.", status: :see_other
+    redirect_to group_suggestions_path(@group, **availability_filter_options), notice: "That title is already on your watchlist.", status: :see_other
   rescue ActiveRecord::RecordInvalid
     # A direct watchlist addition may finish between our existence check and
     # model validation. Treat only that duplicate as a successful transfer.
     raise unless @group.watchlist_items.exists?(identity) || @group.watchlist_items.manual_titled(suggestion.title).exists?
 
-    redirect_to group_suggestions_path(@group), notice: "That title is already on your watchlist.", status: :see_other
+    redirect_to group_suggestions_path(@group, **availability_filter_options), notice: "That title is already on your watchlist.", status: :see_other
   end
 
   def destroy
@@ -77,7 +84,7 @@ class SuggestionsController < InertiaController
     end
 
     suggestion.destroy!
-    redirect_to group_suggestions_path(@group), notice: "“#{suggestion.title}” was removed.", status: :see_other
+    redirect_to group_suggestions_path(@group, **availability_filter_options), notice: "“#{suggestion.title}” was removed.", status: :see_other
   end
 
   private
@@ -87,6 +94,6 @@ class SuggestionsController < InertiaController
   end
 
   def redirect_with_title_errors(messages)
-    redirect_to group_suggestions_path(@group), inertia: { errors: { title: messages } }, status: :see_other
+    redirect_to group_suggestions_path(@group, **availability_filter_options), inertia: { errors: { title: messages } }, status: :see_other
   end
 end

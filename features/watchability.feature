@@ -53,6 +53,24 @@ Feature: Where can we all watch
     And the page does not list streaming service ids
 
   @US36
+  Scenario: Members can watch the same title through different subscriptions
+    Given I am signed in as "Alice"
+    When I save the streaming services "Netflix"
+    And I am signed in as "Bob"
+    When I save the streaming services "Hulu"
+    And I add catalogue movie 717171 to the watchlist for "Friday Night"
+    And I add catalogue movie 717171 to the suggestions for "Friday Night"
+    And I view the watchlist for "Friday Night"
+    Then the watchability of "Different Screens" on the watchlist is "On everyone's services"
+    When I view the suggestions for "Friday Night"
+    Then the watchability of "Different Screens" on the picks is "On everyone's services"
+    When I save the streaming services "Disney Plus"
+    And I view the watchlist for "Friday Night"
+    Then the watchability of "Different Screens" on the watchlist is "Not available for Bob"
+    When I view the suggestions for "Friday Night"
+    Then the watchability of "Different Screens" on the picks is "Not available for Bob"
+
+  @US36
   Scenario: A member who lacks the service is told they would have to rent
     Given I am signed in as "Alice"
     When I save the streaming services "Netflix"
@@ -120,20 +138,33 @@ Feature: Where can we all watch
       | Our home movie | Not watched |
 
   @US37
-  Scenario: Ranked picks can be filtered the same way
+  Scenario: Filtering preserves the ranking of the remaining picks
     Given I am signed in as "Alice"
     When I save the streaming services "Netflix"
     And I am signed in as "Bob"
     When I save the streaming services "Netflix"
     And I add catalogue movie 329865 to the suggestions for "Friday Night"
     And I add catalogue movie 424242 to the suggestions for "Friday Night"
-    And I filter the picks for "Friday Night" to what everyone can watch
+    And I add catalogue movie 515151 to the suggestions for "Friday Night"
+    And I rate "Arrival" in "Friday Night" as "Love it"
+    And I rate "Paper Moons" in "Friday Night" as "Maybe"
+    And I am signed in as "Alice"
+    When I rate "Arrival" in "Friday Night" as "Love it"
+    And I rate "Paper Moons" in "Friday Night" as "Love it"
+    And I rate "Harbor Lights" in "Friday Night" as "Maybe"
     Then the suggestions for "Friday Night" are ranked:
-      | Arrival | 0 |
+      | Arrival       | 4 |
+      | Paper Moons   | 3 |
+      | Harbor Lights | 1 |
+    When I filter the picks for "Friday Night" to what everyone can watch
+    Then the suggestions for "Friday Night" are ranked:
+      | Arrival       | 4 |
+      | Harbor Lights | 1 |
     When I show every pick for "Friday Night"
     Then the suggestions for "Friday Night" are ranked:
-      | Arrival     | 0 |
-      | Paper Moons | 0 |
+      | Arrival       | 4 |
+      | Paper Moons   | 3 |
+      | Harbor Lights | 1 |
 
   @US37
   Scenario: A title is hidden by the filter when its availability cannot be loaded

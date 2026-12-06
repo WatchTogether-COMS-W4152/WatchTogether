@@ -1,5 +1,6 @@
 class WatchlistItemsController < InertiaController
   include CatalogSelection
+  include AvailabilityFiltering
   include WatchlistItems::ProgressProps
   include WatchlistItems::DiscussionProps
 
@@ -17,11 +18,17 @@ class WatchlistItemsController < InertiaController
         .merge(item.catalog_json, "next_episode" => (item.next_group_episode(members: members) unless item.watched))
         .merge("watchability" => GroupWatchability.for(item, members: members, client: client))
     end
+    availability_summary = {
+      total_count: items.size,
+      included_count: items.count { |item| item["watchability"]["included"] },
+      services_selected: current_user.streaming_subscriptions.exists?
+    }
     items.select! { |item| item["watchability"]["included"] } if filtering
 
     render inertia: "watchlist_items/index", props: {
       group: @group.as_json(only: [ :id, :name ]),
       filtering: filtering,
+      availability_summary: availability_summary,
       watchlist_items: items
     }
   end
@@ -31,6 +38,7 @@ class WatchlistItemsController < InertiaController
 
     render inertia: "watchlist_items/show", props: {
       group: @group.as_json(only: [ :id, :name ]),
+      filtering: params[:where] == "everyone",
       item: item.as_json(only: [ :id, :title, :watched ]).merge(item.catalog_json, "episodic" => item.episodic?),
       watch_providers: watch_provider_props(item),
       **progress_props(item),
@@ -42,7 +50,7 @@ class WatchlistItemsController < InertiaController
     item = @group.watchlist_items.new(selected_title_attributes)
 
     if item.save
-      redirect_to group_watchlist_items_path(@group),
+      redirect_to group_watchlist_items_path(@group, **availability_filter_options),
         notice: "Added to watchlist.",
         status: :see_other
     else
@@ -59,7 +67,7 @@ class WatchlistItemsController < InertiaController
 
     item.update!(watched: ActiveModel::Type::Boolean.new.cast(params.fetch(:watched)))
 
-    redirect_to group_watchlist_items_path(@group),
+    redirect_to group_watchlist_items_path(@group, **availability_filter_options),
       notice: "Watchlist updated.",
       status: :see_other
   end
@@ -69,7 +77,7 @@ class WatchlistItemsController < InertiaController
 
     item.destroy!
 
-    redirect_to group_watchlist_items_path(@group),
+    redirect_to group_watchlist_items_path(@group, **availability_filter_options),
       notice: "Removed from watchlist.",
       status: :see_other
   end
@@ -85,7 +93,7 @@ class WatchlistItemsController < InertiaController
   end
 
   def redirect_with_title_errors(messages)
-    redirect_to group_watchlist_items_path(@group),
+    redirect_to group_watchlist_items_path(@group, **availability_filter_options),
       inertia: { errors: { title: messages } }, status: :see_other
   end
 

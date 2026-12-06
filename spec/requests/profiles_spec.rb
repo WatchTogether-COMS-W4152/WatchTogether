@@ -73,4 +73,79 @@ RSpec.describe "Profiles", type: :request do
     expect(user.password_digest).to eq(original_digest)
     expect(user.display_name).to eq("Sam")
   end
+
+  it "returns to the originating group list after saving streaming services" do
+    group = Group.create_with_owner!(owner: user, name: "Movie night")
+    destinations = [
+      group_watchlist_items_path(group),
+      group_watchlist_items_path(group, where: "everyone"),
+      group_suggestions_path(group),
+      group_suggestions_path(group, where: "everyone")
+    ]
+
+    destinations.each do |destination|
+      get profile_path, params: { return_to: destination }
+      expect(page_props["return_to"]).to eq(destination)
+
+      patch profile_path, params: { streaming_services: true, provider_ids: [ 8 ], return_to: destination }
+      expect(response).to redirect_to(destination)
+    end
+
+    expect(user.streaming_subscriptions.pluck(:provider_id)).to eq([ 8 ])
+  end
+
+  it "ignores external, inaccessible, and unsupported return destinations" do
+    group = Group.create_with_owner!(owner: user, name: "Movie night")
+    other_group = Group.create_with_owner!(owner: create_user, name: "Private group")
+    invalid_destinations = [
+      "https://example.com/groups/#{group.id}/watchlist",
+      "//example.com/groups/#{group.id}/watchlist",
+      group_suggestions_path(other_group, where: "everyone"),
+      "/groups/999999999/watchlist",
+      group_members_path(group),
+      group_watchlist_items_path(group, where: "unsupported"),
+      "#{group_watchlist_items_path(group)}?where=everyone&extra=1",
+      "#{group_watchlist_items_path(group)}#fragment",
+      [ group_watchlist_items_path(group) ]
+    ]
+
+    invalid_destinations.each do |destination|
+      get profile_path, params: { return_to: destination }
+      expect(page_props["return_to"]).to be_nil
+
+      patch profile_path, params: { streaming_services: true, provider_ids: [ 8 ], return_to: destination }
+      expect(response).to redirect_to(profile_path)
+    end
+  end
+
+  it "keeps display-name updates on the profile without losing the group return link" do
+    group = Group.create_with_owner!(owner: user, name: "Movie night")
+    destination = group_suggestions_path(group, where: "everyone")
+    contextual_profile = profile_path(return_to: destination)
+
+    patch profile_path, params: { display_name: "Sam", return_to: destination }
+
+    expect(response).to redirect_to(contextual_profile)
+    expect(user.reload.display_name).to eq("Sam")
+    follow_redirect!
+    expect(page_props["return_to"]).to eq(destination)
+
+    patch profile_path, params: { display_name: " ", return_to: destination }
+
+    expect(response).to redirect_to(contextual_profile)
+    follow_redirect!
+    expect(page_props["return_to"]).to eq(destination)
+    expect(page_props.dig("errors", "display_name")).to be_present
+    expect(user.reload.display_name).to eq("Sam")
+  end
+
+  it "drops invalid return destinations from display-name redirects" do
+    [ "Sam", " " ].each do |name|
+      patch profile_path, params: { display_name: name, return_to: "https://example.com" }
+
+      expect(response).to redirect_to(profile_path)
+      follow_redirect!
+      expect(page_props["return_to"]).to be_nil
+    end
+  end
 end
