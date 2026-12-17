@@ -1,5 +1,5 @@
 import { router, useForm, usePage } from "@inertiajs/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { availabilityPath } from "../types/availability";
 import { paceLabel, type EpisodeProgressData, type GroupPaceData } from "../types/episodes";
@@ -46,11 +46,32 @@ export function GroupPacePanel({
   names: Record<number, string>;
   currentUserId?: number;
 }) {
-  const form = useForm({ episodes_per_week: pace.active ? String(pace.episodes_per_week) : "2" });
+  const savedValue = pace.active ? String(pace.episodes_per_week) : "2";
+  const form = useForm({ episodes_per_week: savedValue });
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const busy = form.processing || removing;
   const showForm = !pace.active || editing || Boolean(form.errors.episodes_per_week);
+
+  useEffect(() => {
+    if (editing) document.getElementById("episodes_per_week")?.focus();
+  }, [editing]);
+
+  useEffect(() => {
+    if (restoreFocus.current && !showForm) {
+      changeButton.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [showForm]);
+
+  function closeForm() {
+    form.setData("episodes_per_week", savedValue);
+    form.clearErrors();
+    restoreFocus.current = true;
+    setEditing(false);
+  }
 
   return (
     <section id="group-pace" className="card" aria-labelledby="group-pace-title">
@@ -93,7 +114,13 @@ export function GroupPacePanel({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            form.put(path, { preserveScroll: true, onSuccess: () => setEditing(false) });
+            form.put(path, {
+              preserveScroll: true,
+              onSuccess: () => {
+                restoreFocus.current = true;
+                setEditing(false);
+              },
+            });
           }}
         >
           <Field
@@ -116,10 +143,7 @@ export function GroupPacePanel({
                 className="btn btn-quiet btn-sm"
                 type="button"
                 disabled={busy}
-                onClick={() => {
-                  form.clearErrors();
-                  setEditing(false);
-                }}
+                onClick={closeForm}
               >
                 Cancel
               </button>
@@ -129,10 +153,15 @@ export function GroupPacePanel({
       ) : (
         <div className="row">
           <button
+            ref={changeButton}
             className="btn btn-quiet btn-sm"
             type="button"
             disabled={busy}
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              form.setData("episodes_per_week", savedValue);
+              form.clearErrors();
+              setEditing(true);
+            }}
           >
             Change pace
           </button>

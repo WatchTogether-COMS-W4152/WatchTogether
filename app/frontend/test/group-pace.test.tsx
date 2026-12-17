@@ -82,9 +82,18 @@ describe("GroupPacePanel", () => {
     render(<GroupPacePanel path={PATH} pace={active} names={names} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Change pace" }));
-    expect(screen.getByLabelText("Episodes a week")).toHaveValue(2);
+    const input = screen.getByLabelText("Episodes a week");
+    expect(input).toHaveValue(2);
+    expect(input).toHaveFocus();
+    await userEvent.clear(input);
+    await userEvent.type(input, "9");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("Episodes a week")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change pace" })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "Change pace" }));
+    expect(screen.getByLabelText("Episodes a week")).toHaveValue(2);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Stop pacing" }));
     await userEvent.click(screen.getByRole("button", { name: "Yes, stop" }));
