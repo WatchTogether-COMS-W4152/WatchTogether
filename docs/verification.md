@@ -1,5 +1,21 @@
 # Verification record
 
+## Group pacing — December 16, 2026
+
+Measured locally on macOS with Ruby 4.0.10, Node 24, and SQLite on `group-pacing`, branched from `main` at `cb0795d`.
+
+| Check                     | Result                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| RSpec                     | 403 examples passed; 99.60% line coverage (1003/1007), 96.44% branch coverage (353/366). |
+| Cucumber                  | 124 scenarios and 1625 steps passed, covering all 38 tagged stories.                     |
+| Combined RSpec + Cucumber | 99.70% line coverage (1004/1007), 96.72% branch coverage (354/366).                      |
+| React tests               | 186 tests passed in 12 files.                                                            |
+| Typecheck, lint, format   | Passed.                                                                                  |
+| RuboCop                   | 127 files, no offenses.                                                                  |
+| Brakeman                  | No warnings.                                                                             |
+
+US38 adds five scenarios: setting a pace, ahead and behind counts across weeks and seasons, starting from the member furthest behind partway through a show, the cap at the final episode, changing and stopping a pace, invalid values, and typed-in shows. The pace panel was also checked by hand in the browser at desktop and phone widths: setting, rejecting, changing, cancelling, and stopping a pace, and the panel's absence on typed-in shows and movies.
+
 ## Streaming filters and logos — December 6, 2026
 
 Measured locally in Docker with SQLite on `Streaming-Service-Group-Matching` at `624b41f` plus the working-tree filter, logo, and test changes.

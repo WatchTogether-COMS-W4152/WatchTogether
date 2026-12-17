@@ -24,7 +24,24 @@ module WatchlistItems
           finished: progress.finished?,
           season_lengths: item.season_lengths,
           everyone_caught_up: progress.everyone_caught_up?
-        }
+        },
+        group_pace: pace_props(item, progress)
+      }
+    end
+
+    def pace_props(item, progress)
+      return { available: false } unless item.pace_available?
+
+      pace = item.group_pace(progress: progress)
+      return { available: true, active: false } unless pace
+
+      {
+        available: true,
+        active: true,
+        episodes_per_week: pace.episodes_per_week,
+        week: pace.week,
+        goal: pace.goal,
+        members: pace.entries.map { |entry| { id: entry.user.id, status: entry.status, difference: entry.difference } }
       }
     end
   end

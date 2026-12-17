@@ -105,3 +105,23 @@ export function formatCommentTime(iso: string, now: Date = new Date()) {
     ...(time.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   });
 }
+
+export type PaceStatus = "ahead" | "on_pace" | "behind";
+
+export type GroupPaceData =
+  | { available: false }
+  | { available: true; active: false }
+  | {
+      available: true;
+      active: true;
+      episodes_per_week: number;
+      week: number;
+      goal: EpisodePosition;
+      members: { id: number; status: PaceStatus; difference: number }[];
+    };
+
+export function paceLabel(status: PaceStatus, difference: number) {
+  if (status === "on_pace") return "On pace";
+  const count = Math.abs(difference);
+  return `${status === "ahead" ? "Ahead" : "Behind"} by ${count} ${count === 1 ? "episode" : "episodes"}`;
+}

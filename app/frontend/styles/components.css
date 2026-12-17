@@ -1029,3 +1029,14 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+.pace-ahead,
+.pace-on_pace {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.pace-behind {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}

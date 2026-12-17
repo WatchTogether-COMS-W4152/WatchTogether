@@ -11,6 +11,9 @@ class WatchlistItem < ApplicationRecord
   validates :title, presence: true, length: { maximum: 120 }, unless: :tmdb_id?
   validates :title, presence: true, length: { maximum: 500 }, if: :tmdb_id?
   validate :catalog_title_unique_in_group
+  validates :pace_episodes_per_week, numericality: { only_integer: true, in: 1..50 }, allow_nil: true
+  validates :pace_started_on, :pace_from_episode, presence: true, if: :paced?
+  validate :pace_needs_episode_counts, if: :will_save_change_to_pace_episodes_per_week?
 
   SEASON_LENGTHS_TTL = 1.day
 
@@ -49,6 +52,35 @@ class WatchlistItem < ApplicationRecord
     end
   end
 
+  def paced?
+    pace_episodes_per_week.present?
+  end
+
+  def pace_available?
+    episodic? && season_lengths.present?
+  end
+
+  def episode_count
+    season_lengths.sum
+  end
+
+  def episode_number(position)
+    season_lengths.first(position[:season] - 1).sum + position[:episode]
+  end
+
+  def position_at(number)
+    season_lengths.each_with_index do |length, index|
+      return { season: index + 1, episode: number } if number <= length
+
+      number -= length
+    end
+    nil
+  end
+
+  def group_pace(progress: group_progress, today: Date.current)
+    GroupPace.new(self, progress: progress, today: today) if paced? && pace_available?
+  end
+
   def group_progress(members: group.members.to_a)
     GroupProgress.new(self, members: members)
   end
@@ -73,6 +105,12 @@ class WatchlistItem < ApplicationRecord
     update_columns(season_lengths: TmdbClient.new.season_lengths(tmdb_id), season_lengths_checked_at: Time.current)
   rescue TmdbClient::Error
     nil
+  end
+
+  def pace_needs_episode_counts
+    return unless paced? && !pace_available?
+
+    errors.add(:pace_episodes_per_week, "Pacing needs this show's episode counts from the catalogue.")
   end
 
   def catalog_title_unique_in_group
