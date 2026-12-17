@@ -1,6 +1,6 @@
 # User stories
 
-WatchTogether delivers thirty-seven web application stories: group management (US01–US11, US32), group voting (US12–US15, US33), a shared watchlist with watched/unwatched status (US16–US18), TMDB discovery, metadata, transfers, and recovery (US19–US22), episode progress tracking (US23–US26, US34), spoiler-safe episode discussion (US27–US30), streaming availability (US31), and choosing titles everyone can watch without paying extra (US35–US37). Each story has a stable Cucumber tag so it can be demonstrated and tested independently.
+WatchTogether delivers thirty-eight web application stories: group management (US01–US11, US32), group voting (US12–US15, US33), a shared watchlist with watched/unwatched status (US16–US18), TMDB discovery, metadata, transfers, and recovery (US19–US22), episode progress tracking (US23–US26, US34), spoiler-safe episode discussion (US27–US30), streaming availability (US31), choosing titles everyone can watch without paying extra (US35–US37), and keeping a group on pace with a show (US38). Each story has a stable Cucumber tag so it can be demonstrated and tested independently.
 
 | Story                                        | User need and acceptance criteria                                                                                                                                                                                                                                                                                                                                  | Executable coverage                                                                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -223,6 +223,20 @@ Acceptance criteria for **US34**:
 - A season beyond the show's last season, or an episode beyond its season's length, is rejected with a message giving the real count, and previous progress is kept.
 - When every current member has watched the final episode, the page says the group has finished the show.
 - Typed-in shows and shows whose counts are unavailable keep the earlier behaviour: the next episode stays in the same season.
+
+## Final launch additions
+
+| Story                             | User need                                                                                                                                                                                  | Executable coverage                                                                                                                                                                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **US38 — Keep the group on pace** | As a member watching a show with my group, I can set how many episodes we aim to watch each week and see who is ahead or behind, so nobody falls too far behind to keep watching together. | `@US38`, [group_pacing.feature](../features/group_pacing.feature); [GroupPace model](../spec/models/group_pace_spec.rb), [pacing requests](../spec/requests/group_paces_spec.rb), [pace panel tests](../app/frontend/test/group-pace.test.tsx). |
+
+Acceptance criteria for **US38**:
+
+- On a TV show picked from TMDB, any member can set a pace of 1 to 50 episodes a week. Blank, zero, decimal, and out-of-range values are rejected with a message and leave the pace unchanged.
+- The pace starts in the week it is set. In week _n_ the goal is episode number _n_ × the pace, counted across seasons and capped at the show's final episode, and is shown as a season and episode.
+- Every current member is shown as **Ahead by**, **On pace**, or **Behind by** a number of episodes compared with the goal. Members who have not started count as having watched nothing.
+- Any member can change the pace, which restarts it from the current week, or stop pacing after confirming.
+- Typed-in shows have no episode counts, so pacing is not offered and attempts to set a pace are rejected. Movies and outsiders receive not found.
 
 ## Two-user demonstration
 

@@ -1,6 +1,6 @@
 # WatchTogether
 
-WatchTogether helps friends organize what they watch together. This web-first iteration implements **group management**: email/password accounts, editable display names, private groups, shared ownership, member management, reusable invitation codes, and owner-only group deletion. It also implements **group voting**: members suggest titles, privately rate each one, and see a ranking of what the whole group is happiest to watch. A **shared watchlist** lets members keep titles, mark them watched or unwatched, and remove them. Both voting and watchlist support **TMDB movie and TV search**, saved metadata, and posters. Watchlist title pages also support episode-level progress tracking, spoiler-safe discussion, and US streaming availability.
+WatchTogether helps friends decide what to watch together and keep watching at the same pace. Members create private groups and invite friends with a link. On the **Picks** tab they suggest movies and shows from TMDB, privately rate each one, and see what the whole group is happiest to watch. Members list the streaming services they pay for, and the group can filter its lists to titles **everyone can watch** without paying extra. The shared **Watchlist** keeps the titles the group has chosen. Each show's page tracks every member's episode progress and the next episode for everyone, sets a weekly **group pace** with who is ahead or behind, and hosts a spoiler-safe discussion that hides comments on episodes you haven't reached.
 
 ## Team
 
@@ -33,7 +33,7 @@ docker compose up --build
 
 Open [localhost:3000](http://localhost:3000). The container installs dependencies and prepares SQLite automatically. Rails builds Vite assets on request in this workflow; the native `bin/dev` workflow also provides Vite hot reloading. Stop the container with `docker compose down`.
 
-Create an account, create a group, and copy its invitation code. Use a second browser profile or private window to register a friend and join. See the [complete two-user demonstration](docs/user-stories.md#two-user-demonstration).
+Create an account, create a group, and copy its invite link from the **Members** tab. Use a second browser profile or private window to register a friend and join. See the [complete two-user demonstration](docs/user-stories.md#two-user-demonstration).
 
 ### TMDB configuration
 
@@ -57,21 +57,22 @@ This feature uses the existing `TMDB_API_KEY` configuration and requires no addi
 
 ## Design and scope
 
-The implementation uses ordinary Rails controllers, Inertia pages, and nine models:
+The implementation uses ordinary Rails controllers, Inertia pages, and ten models:
 
-| Model             | Responsibility                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `User`            | Display name, normalized unique email, and bcrypt password digest.                                  |
-| `Session`         | A hashed opaque session token, user, and 30-day expiry. Logout revokes the server session.          |
-| `Group`           | Name and cryptographically random reusable invitation code.                                         |
-| `Membership`      | User/group relationship and member/owner role, with foreign keys and a unique pair constraint.      |
-| `Suggestion`      | A title suggested to one group, unique per group ignoring case and spacing, and its suggester.      |
-| `Vote`            | One member's private rating of a suggestion: `love`, `maybe`, or `not_interested`, one per member.  |
-| `WatchlistItem`   | A title on a group's shared watchlist and its watched/unwatched status.                             |
-| `EpisodeProgress` | The last season and episode one member has watched of a show on their group's watchlist.            |
-| `EpisodeComment`  | A member's comment on one episode of a show, visible only to members who have reached that episode. |
+| Model                   | Responsibility                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `User`                  | Display name, normalized unique email, and bcrypt password digest.                                  |
+| `Session`               | A hashed opaque session token, user, and 30-day expiry. Logout revokes the server session.          |
+| `Group`                 | Name and cryptographically random reusable invitation code.                                         |
+| `Membership`            | User/group relationship and member/owner role, with foreign keys and a unique pair constraint.      |
+| `Suggestion`            | A title suggested to one group, unique per group ignoring case and spacing, and its suggester.      |
+| `Vote`                  | One member's private rating of a suggestion: `love`, `maybe`, or `not_interested`, one per member.  |
+| `WatchlistItem`         | A title on a group's shared watchlist, its watched/unwatched status, and its weekly group pace.     |
+| `EpisodeProgress`       | The last season and episode one member has watched of a show on their group's watchlist.            |
+| `EpisodeComment`        | A member's comment on one episode of a show, visible only to members who have reached that episode. |
+| `StreamingSubscription` | One member's saved streaming service.                                                               |
 
-`GroupProgress` (a plain Ruby object in `app/models`) combines current members' episode progress into the group view: who is furthest ahead, who is caught up, and the next episode everyone can watch.
+`GroupProgress` (a plain Ruby object in `app/models`) combines current members' episode progress into the group view: who is furthest ahead, who is caught up, and the next episode everyone can watch. `GroupPace` compares each member's progress with the group's weekly goal. `StreamingService` is the fixed catalogue of US subscription services members can choose.
 
 The browser receives its session token in a signed, HttpOnly, SameSite cookie, with the Secure flag in production. Rails protects form submissions against CSRF. Authentication and invitation attempts are throttled. Passwords and tokens are filtered from logs.
 
@@ -103,13 +104,21 @@ Each watchlist title has its own page. For TV shows, including typed-in titles m
 
 The group's next episode is the one after the position of whoever is furthest behind; while anyone has not started, it is S1 E1. For shows picked from TMDB, the app stores each season's episode count and refreshes it daily. **Watched next episode** moves from a season's last episode to the next season, positions past the end of the show are rejected, and once everyone has watched the final episode the page says the group has finished the show. Typed-in shows have no episode counts, so their next episode stays in the same season. Once someone has started a show, the watchlist shows its next episode under the title. Progress from people who have left the group stops counting immediately. Movies have no episode progress.
 
+### Group pacing
+
+On a TV show picked from TMDB, any member can set a group pace of 1 to 50 episodes a week. The pace starts in the week it is set. Each week the goal moves on by that many episodes, counting across seasons and stopping at the final episode. The show's page shows this week's goal and marks each member as **Ahead**, **On pace**, or **Behind**, with how many episodes. Any member can change the pace, which restarts it from the current week, or stop pacing. Typed-in shows have no episode counts, so they cannot be paced.
+
+### Where can we all watch
+
+Members choose the US streaming services they pay for on their profile, and the same list applies in every group. A catalogue title is on everyone's services when every current member can stream it on a service they chose, or it is free or free with ads. Renting or buying never counts. The watchlist and ranked picks label each title and name anyone who would need to rent it or cannot watch it. **Everyone can watch** hides every other title, and **All titles** shows the full lists again.
+
 ### Spoiler-safe episode discussion
 
 Each show on the watchlist has its own page with a **Discussion** section. Every comment is tied to a season and episode. A member reads only the comments on episodes they have already watched (according to their episode progress) plus their own; for later episodes they see a count such as "3 comments on S2 E5, unlocked when you get there." The filtering happens in Rails (`EpisodeComment.visible_to` / `.hidden_counts_for`), so hidden comment text and authors never reach the browser. Members can only post about episodes they have reached. The author or any owner can delete a comment. Comments are deleted with their show; if an account is deleted, its comments stay and show as from a former member.
 
 The discussion shows your current spoiler boundary and links back to episode progress. The composer appears above the threads and uses the same episode picker, limited to watched episodes. **Comment on S1 E2** (for example) selects that episode and focuses your draft. Changing seasons starts at episode 1; long seasons have an episode-range menu. Keep spoilers within the selected episode and earlier. The form shows a character count, checks episode limits before posting, and confirms which episode received your comment. Drafts stay in place when progress changes, including when progress is cleared; you must have watched the selected episode before posting. An empty composer follows your latest progress.
 
-There is no separate mobile client or public JSON API in this iteration. A future mobile client can share these models and rules through additional API controllers. Avatars, social login, email verification, password-reset delivery, group editing, owner demotion, and exclusive ownership transfer are outside this iteration.
+There is no separate mobile client or public JSON API. A future mobile client can share these models and rules through additional API controllers. Avatars, social login, email verification, password-reset delivery, group editing, owner demotion, exclusive ownership transfer, and pace reminders by email or notification are outside the project's scope.
 
 ## Tests and grading
 
@@ -143,7 +152,7 @@ docker compose exec web bin/brakeman
 docker compose exec web bin/bundler-audit
 ```
 
-- [Thirty-four user stories](docs/user-stories.md) map to tagged executable Cucumber scenarios. Run a story with `bundle exec cucumber --tags @US19`, just the voting stories with `bundle exec cucumber features/voting.feature`, the watchlist stories with `bundle exec cucumber features/watchlist.feature`, the episode progress stories with `bundle exec cucumber features/episode_progress.feature`, the discussion stories with `bundle exec cucumber features/episode_discussion.feature`, or all TMDB stories with `bundle exec cucumber --tags @tmdb`.
+- [Thirty-eight user stories](docs/user-stories.md) map to tagged executable Cucumber scenarios. Run a story with `bundle exec cucumber --tags @US19`, just the voting stories with `bundle exec cucumber features/voting.feature`, the watchlist stories with `bundle exec cucumber features/watchlist.feature`, the episode progress stories with `bundle exec cucumber features/episode_progress.feature`, the discussion stories with `bundle exec cucumber features/episode_discussion.feature`, the pacing story with `bundle exec cucumber features/group_pacing.feature`, or all TMDB stories with `bundle exec cucumber --tags @tmdb`.
 - RSpec checks models, services, constraints, authentication, permissions, privacy, and failure paths. SimpleCov tracks all application controller/model/service files, including files never loaded by a suite, and enforces at least **90% line coverage independently for RSpec and Cucumber**. Reports are written to `coverage/rspec/index.html` and `coverage/cucumber/index.html`, so one suite cannot mask gaps in the other. The latest measured figures, including combined coverage across both suites, are in [verification.md](docs/verification.md). TMDB tests use fake credentials and deterministic HTTP responses; no real key or live service is needed.
 - Cucumber uses real Rails/Inertia requests and separate browser cookie jars against the test database. These are service acceptance tests; they do not execute React in a browser.
 - React Testing Library tests cover web forms and controls. TypeScript, linting, security scans, and the production asset build complement the behavioral suites.
@@ -183,6 +192,8 @@ Measured results and their scope are recorded in [verification.md](docs/verifica
 | `GET /groups/:id/watchlist/:id`                 | A title's page: streaming availability, episode progress and spoiler-safe discussion. |
 | `PUT /groups/:id/watchlist/:id/progress`        | Set your last watched episode, or advance with `next=1`.                              |
 | `DELETE /groups/:id/watchlist/:id/progress`     | Clear your episode progress for a show.                                               |
+| `PUT /groups/:id/watchlist/:id/pace`            | Set or restart the group's weekly pace for a show.                                    |
+| `DELETE /groups/:id/watchlist/:id/pace`         | Stop pacing a show.                                                                   |
 | `POST /groups/:id/watchlist/:id/comments`       | Comment on an episode you have watched.                                               |
 | `DELETE /groups/:id/watchlist/:id/comments/:id` | Delete a comment (its author or any owner).                                           |
 | `GET /groups/:id/catalog/search?q=...`          | Member-only movie and TV autocomplete.                                                |

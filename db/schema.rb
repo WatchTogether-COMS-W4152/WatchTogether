@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
   create_table "episode_comments", force: :cascade do |t|
     t.integer "watchlist_item_id", null: false
     t.integer "user_id"
@@ -136,9 +136,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_210000) do
     t.json "season_lengths"
     t.datetime "season_lengths_checked_at"
     t.string "manual_media_type"
+    t.integer "pace_episodes_per_week"
+    t.date "pace_started_on"
     t.index ["group_id", "media_type", "tmdb_id"], name: "index_watchlist_items_on_group_id_and_media_type_and_tmdb_id", unique: true, where: "tmdb_id IS NOT NULL"
     t.index ["group_id"], name: "index_watchlist_items_on_group_id"
     t.index ["source_suggestion_id"], name: "index_watchlist_items_on_source_suggestion_id", unique: true
+    t.check_constraint "(pace_episodes_per_week IS NULL AND pace_started_on IS NULL) OR (pace_episodes_per_week BETWEEN 1 AND 50 AND pace_started_on IS NOT NULL)", name: "watchlist_items_pace_check"
     t.check_constraint "(tmdb_id IS NULL AND media_type IS NULL) OR (tmdb_id IS NOT NULL AND tmdb_id > 0 AND media_type IS NOT NULL AND media_type IN ('movie', 'tv'))", name: "watchlist_items_catalog_identity_check"
   end
 

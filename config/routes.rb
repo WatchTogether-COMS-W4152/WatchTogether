@@ -35,6 +35,7 @@ Rails.application.routes.draw do
     end
     resources :watchlist_items, path: "watchlist", only: [ :index, :create, :show, :update, :destroy ] do
       resource :progress, only: [ :update, :destroy ], controller: "episode_progresses"
+      resource :pace, only: [ :update, :destroy ], controller: "group_paces"
       resources :comments, only: [ :create, :destroy ], controller: "episode_comments"
     end
   end

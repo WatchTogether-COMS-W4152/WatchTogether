@@ -4,6 +4,7 @@ import { useState } from "react";
 import EpisodeDiscussionSection from "../../components/episode-discussion";
 import EpisodeProgressSection from "../../components/episode-progress";
 import GroupHeader from "../../components/group-header";
+import GroupPaceSection from "../../components/group-pace";
 import InlineConfirm from "../../components/inline-confirm";
 import Layout, { PageHeader } from "../../components/layout";
 import { Poster } from "../../components/media-details";
@@ -78,6 +79,7 @@ export default function WatchlistItemPage({
         </PageHeader>
       </div>
       {item.episodic && <EpisodeProgressSection {...props} />}
+      {item.episodic && <GroupPaceSection {...props} />}
       <WatchProvidersSection availability={watch_providers} />
       {item.episodic && <EpisodeDiscussionSection {...props} />}
     </Layout>

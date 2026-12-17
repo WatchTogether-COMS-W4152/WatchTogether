@@ -13,8 +13,10 @@ require "rack/test"
 require "rspec/expectations"
 require "json"
 require "uri"
+require "active_support/testing/time_helpers"
 
 World(RSpec::Matchers)
+World(ActiveSupport::Testing::TimeHelpers)
 
 Before do
   Rails.cache.clear
@@ -28,5 +30,6 @@ Before do
 end
 
 After do
+  travel_back
   ActiveRecord::Base.connection.rollback_transaction
 end
