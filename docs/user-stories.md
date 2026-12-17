@@ -233,9 +233,9 @@ Acceptance criteria for **US34**:
 Acceptance criteria for **US38**:
 
 - On a TV show picked from TMDB, any member can set a pace of 1 to 50 episodes a week. Blank, zero, decimal, and out-of-range values are rejected with a message and leave the pace unchanged.
-- The pace starts in the week it is set. In week _n_ the goal is episode number _n_ × the pace, counted across seasons and capped at the show's final episode, and is shown as a season and episode.
-- Every current member is shown as **Ahead by**, **On pace**, or **Behind by** a number of episodes compared with the goal. Members who have not started count as having watched nothing.
-- Any member can change the pace, which restarts it from the current week, or stop pacing after confirming.
+- The pace starts from the episode reached by the member furthest behind (members who have not started count as 0) and runs in seven-day weeks from the day it is set. In week _n_ the goal is that starting episode plus _n_ × the pace, counted across seasons, capped at the show's final episode, and shown as a season and episode.
+- Every current member is shown as **Ahead by** the episodes they are past this week's goal, **On pace** while they have reached last week's goal, or **Behind by** the episodes they are short of it. Members who have not started count as having watched nothing, and progress past the final episode counts as the final episode.
+- Any member can change the pace, which starts it again from where the group is now, or stop pacing after confirming. An invalid change keeps the existing pace.
 - Typed-in shows have no episode counts, so pacing is not offered and attempts to set a pace are rejected. Movies and outsiders receive not found.
 
 ## Two-user demonstration

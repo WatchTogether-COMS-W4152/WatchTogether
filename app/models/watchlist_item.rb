@@ -12,7 +12,8 @@ class WatchlistItem < ApplicationRecord
   validates :title, presence: true, length: { maximum: 500 }, if: :tmdb_id?
   validate :catalog_title_unique_in_group
   validates :pace_episodes_per_week, numericality: { only_integer: true, in: 1..50 }, allow_nil: true
-  validate :pace_needs_episode_counts
+  validates :pace_started_on, :pace_from_episode, presence: true, if: :paced?
+  validate :pace_needs_episode_counts, if: :will_save_change_to_pace_episodes_per_week?
 
   SEASON_LENGTHS_TTL = 1.day
 

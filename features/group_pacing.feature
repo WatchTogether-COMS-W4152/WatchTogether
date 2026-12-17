@@ -21,8 +21,8 @@ Feature: Keeping a group on pace with a show
     Then I am told "Pace set to 2 episodes a week."
     And the week 1 pace goal for "The Expanse" in "Friday Night" is "S1 E2"
     And the pace for "The Expanse" in "Friday Night" shows:
-      | Alice | Behind by 2 episodes |
-      | Bob   | Behind by 2 episodes |
+      | Alice | On pace |
+      | Bob   | On pace |
     Given "Alice" has watched "The Expanse" up to season 1 episode 5 in "Friday Night"
     And "Bob" has watched "The Expanse" up to season 1 episode 4 in "Friday Night"
     And today is "2026-12-09"
@@ -32,6 +32,22 @@ Feature: Keeping a group on pace with a show
     And the pace for "The Expanse" in "Friday Night" shows:
       | Alice | Ahead by 1 episode |
       | Bob   | On pace            |
+    Given today is "2026-12-22"
+    When I view "The Expanse" in "Friday Night"
+    Then the week 4 pace goal for "The Expanse" in "Friday Night" is "S1 E8"
+    And the pace for "The Expanse" in "Friday Night" shows:
+      | Alice | Behind by 1 episode  |
+      | Bob   | Behind by 2 episodes |
+
+  @US38 @tmdb
+  Scenario: A pace set partway through a show starts from the member furthest behind
+    Given "Alice" has watched "The Expanse" up to season 2 episode 3 in "Friday Night"
+    And "Bob" has watched "The Expanse" up to season 1 episode 8 in "Friday Night"
+    When I set a pace of "2" episodes a week for "The Expanse" in "Friday Night"
+    Then the week 1 pace goal for "The Expanse" in "Friday Night" is "S1 E10"
+    And the pace for "The Expanse" in "Friday Night" shows:
+      | Alice | Ahead by 3 episodes |
+      | Bob   | On pace             |
 
   @US38 @tmdb
   Scenario: The goal carries into the next season and stops at the finale

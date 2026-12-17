@@ -28,12 +28,24 @@ RSpec.describe "Group pacing", type: :request do
 
       expect(response).to redirect_to(group_watchlist_item_path(group, show))
       expect(flash[:notice]).to eq("Pace set to 3 episodes a week.")
-      expect(show.reload).to have_attributes(pace_episodes_per_week: 3, pace_started_on: Date.new(2026, 12, 9))
+      expect(show.reload).to have_attributes(pace_episodes_per_week: 3, pace_started_on: Date.new(2026, 12, 9), pace_from_episode: 0)
     end
   end
 
+  it "starts the goal from the member furthest behind" do
+    show.episode_progresses.create!(user: owner, season: 2, episode: 3)
+    show.episode_progresses.create!(user: member, season: 1, episode: 8)
+    sign_in(member)
+
+    put path, params: { episodes_per_week: "2" }
+    follow_redirect!
+
+    expect(show.reload.pace_from_episode).to eq(8)
+    expect(page_props["group_pace"]).to include("week" => 1, "goal" => { "season" => 1, "episode" => 10 })
+  end
+
   it "shows the goal and where each member stands on the title page" do
-    show.update!(pace_episodes_per_week: 2, pace_started_on: Date.new(2026, 12, 1))
+    show.update!(pace_episodes_per_week: 2, pace_started_on: Date.new(2026, 12, 1), pace_from_episode: 0)
     show.episode_progresses.create!(user: owner, season: 1, episode: 5)
     sign_in(member)
 
@@ -49,7 +61,7 @@ RSpec.describe "Group pacing", type: :request do
       "goal" => { "season" => 1, "episode" => 4 },
       "members" => [
         { "id" => owner.id, "status" => "ahead", "difference" => 1 },
-        { "id" => member.id, "status" => "behind", "difference" => -4 }
+        { "id" => member.id, "status" => "behind", "difference" => -2 }
       ]
     )
   end
@@ -87,14 +99,35 @@ RSpec.describe "Group pacing", type: :request do
     expect(show.reload.pace_episodes_per_week).to be_nil
   end
 
+  it "keeps an existing pace when a change is invalid" do
+    show.update!(pace_episodes_per_week: 2, pace_started_on: Date.new(2026, 12, 1), pace_from_episode: 0)
+    sign_in(member)
+
+    put path, params: { episodes_per_week: "0" }
+
+    expect(show.reload).to have_attributes(pace_episodes_per_week: 2, pace_started_on: Date.new(2026, 12, 1))
+  end
+
+  it "keeps a paced show usable if its episode counts disappear" do
+    show.update!(pace_episodes_per_week: 2, pace_started_on: Date.current, pace_from_episode: 0)
+    show.update_columns(season_lengths: nil)
+    sign_in(member)
+
+    patch group_watchlist_item_path(group, show), params: { watched: true }
+
+    expect(show.reload.watched).to be(true)
+    get group_watchlist_item_path(group, show)
+    expect(page_props["group_pace"]).to eq("available" => false)
+  end
+
   it "lets a member stop pacing" do
-    show.update!(pace_episodes_per_week: 2, pace_started_on: Date.current)
+    show.update!(pace_episodes_per_week: 2, pace_started_on: Date.current, pace_from_episode: 0)
     sign_in(owner)
 
     delete path
 
     expect(flash[:notice]).to eq("Pace removed.")
-    expect(show.reload).to have_attributes(pace_episodes_per_week: nil, pace_started_on: nil)
+    expect(show.reload).to have_attributes(pace_episodes_per_week: nil, pace_started_on: nil, pace_from_episode: nil)
   end
 
   it "refuses movies and outsiders" do

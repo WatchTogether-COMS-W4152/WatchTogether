@@ -106,7 +106,7 @@ The group's next episode is the one after the position of whoever is furthest be
 
 ### Group pacing
 
-On a TV show picked from TMDB, any member can set a group pace of 1 to 50 episodes a week. The pace starts in the week it is set. Each week the goal moves on by that many episodes, counting across seasons and stopping at the final episode. The show's page shows this week's goal and marks each member as **Ahead**, **On pace**, or **Behind**, with how many episodes. Any member can change the pace, which restarts it from the current week, or stop pacing. Typed-in shows have no episode counts, so they cannot be paced.
+On a TV show picked from TMDB, any member can set a group pace of 1 to 50 episodes a week. The pace starts from the episode the member furthest behind has reached, and runs in seven-day weeks from the day it is set. Each week the goal moves on by that many episodes, counting across seasons and stopping at the final episode. The show's page shows this week's goal. A member is **Ahead** once they pass it, **On pace** while they have reached last week's goal, and **Behind** if they have not, with how many episodes. Any member can change the pace, which starts it again from where the group is now, or stop pacing. Typed-in shows have no episode counts, so they cannot be paced.
 
 ### Where can we all watch
 

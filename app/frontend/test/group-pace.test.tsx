@@ -111,7 +111,7 @@ describe("GroupPaceSection", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("names members from the progress list and keeps the availability filter", () => {
+  it("names members from the progress list and keeps the availability filter", async () => {
     page.props = {
       auth: { user: { id: 1 } },
       group: { id: 7 },
@@ -128,5 +128,22 @@ describe("GroupPaceSection", () => {
     };
     render(<GroupPaceSection />);
     expect(screen.getByText("Carol")).toBeInTheDocument();
+    expect(screen.getByText("(you)").parentElement).toHaveTextContent("Alice");
+
+    await userEvent.click(screen.getByRole("button", { name: "Change pace" }));
+    await userEvent.click(screen.getByRole("button", { name: "Restart pace" }));
+    expect(putRequest).toHaveBeenCalledWith(
+      "/groups/7/watchlist/11/pace?where=everyone",
+      { episodes_per_week: "2" },
+      expect.objectContaining({ preserveScroll: true }),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stop pacing" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, stop" }));
+    expect(deleteRequest).toHaveBeenCalledWith(
+      "/groups/7/watchlist/11/pace?where=everyone",
+      expect.anything(),
+    );
   });
 });
